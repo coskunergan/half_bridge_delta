@@ -9,7 +9,7 @@
       "executable": "${workspaceRoot}/build/zephyr/zephyr.elf",
       "serverpath": "C:/Program Files (x86)/SEGGER/JLink_V620c/JLinkGDBServerCL.exe",
       "servertype": "jlink",
-      "device": "A31T214",
+      "device": "MKE14F256xxx16",
       "interface": "swd",
       "serialNumber": "",
       "runToMain": true,      
@@ -23,7 +23,7 @@
       "type": "cortex-debug",
       "serverpath": "C:/Program Files (x86)/SEGGER/JLink_V620c/JLinkGDBServerCL.exe",
       "servertype": "jlink",
-      "device": "A31T214",
+      "device": "MKE14F256xxx16",
       "interface": "swd",
       //"svdFile": "${workspaceRoot}/.vscode/a31t21x.svd"
     }

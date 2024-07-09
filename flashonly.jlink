@@ -1,9 +1,13 @@
-device mke14f256XXX16
-r
-#erase
-loadfile build\zephyr\zephyr.hex
-r
-st
-hwinfo
-g
-q
+Device MKE14F256xxx16
+SelectInterface SWD
+Speed 2000
+Power on
+Sleep 200
+R
+Sleep 200
+unlock kinetis
+Sleep 200
+Connect
+Sleep 200
+Loadfile build\zephyr\zephyr.bin
+Exit

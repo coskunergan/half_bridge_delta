@@ -5,10 +5,7 @@
    "AppUnderDev": "${workspaceRoot}"
    },
 "bsp": {
-   //"board": "nucleo_h743zi",
-   //"board": "stm32f4_disco",
-   //"board": "stm32l1_disco",
-   "board": "lpcxpresso11u68",
+   "board": "twr_ke18f",
  },
 "app": {
    "name": "${config:workspaceFolder.AppUnderDev}",
