@@ -1,0 +1,9 @@
+device mke14f256XXX16
+r
+#erase
+loadfile build\zephyr\zephyr.hex
+r
+st
+hwinfo
+g
+q

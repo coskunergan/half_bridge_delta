@@ -1,0 +1,64 @@
+/*
+ * Copyright (c) 2020 Phytec Messtechnik GmbH
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	aliases {
+		led0 = &led0;
+		led1 = &led1;			
+		enb5v = &enb5v;		
+		drvenb = &drvenb;
+		relayenb = &relayenb;
+	};	
+	
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 {
+			gpios = <&gpio4 6 GPIO_ACTIVE_LOW>;
+			label = "Red LED Power";
+		};
+		led1: led_1 {
+			gpios = <&gpio4 7 GPIO_ACTIVE_LOW>;
+			label = "White LED Power";
+		};					
+		enb5v: enb5v {
+			gpios = <&gpio4 2 GPIO_ACTIVE_HIGH>;
+			label = "Step Down Converter Enable Pin";
+		};	
+		drvenb: drvenb {
+			gpios = <&gpio3 3 GPIO_ACTIVE_HIGH>;
+			label = "Driver Module Enable Pin";
+		};
+		relayenb: relayenb {
+			gpios = <&gpio4 12 GPIO_ACTIVE_LOW>;
+			label = "Relay Module Enable Pin";
+		};				
+	};	
+};	
+
+&uart0 {
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-names = "default";
+	current-speed = <9600>;
+	status = "okay";
+	
+	modbus0 {
+		compatible = "zephyr,modbus-serial";
+		status = "okay";
+		de-gpios = <&gpio4 4 GPIO_ACTIVE_LOW>;	
+	};	
+};
+
+&uart1 {
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-names = "default";
+	current-speed = <9600>;
+	status = "okay";
+	modbus1 {
+		compatible = "zephyr,modbus-serial";
+		status = "okay";
+		de-gpios = <&gpio4 5 GPIO_ACTIVE_LOW>;	
+	};		
+};

@@ -1,0 +1,23 @@
+# Copyright (c) 2021 Nordic Semiconductor ASA
+# SPDX-License-Identifier: Apache-2.0
+
+manifest:
+  remotes:    
+    - name: zephyr_cergan
+      url-base: https://github.com/coskunergan
+    - name: zpp_remote
+      url-base: https://github.com/lowlander      
+
+  projects:
+    - name: zephyr
+      remote: zephyr_cergan
+      clone-depth: 1
+      revision: zephyr_cergan
+      import:
+        name-allowlist:
+          - cmsis
+          - hal_nxp
+    - name: zpp
+      remote: zpp_remote
+      revision: master
+      path: modules/zpp          
