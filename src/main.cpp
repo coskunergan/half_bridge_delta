@@ -12,7 +12,7 @@
 //#include "management.h"
 
 /* 1000 msec = 1 sec */
-#define SLEEP_TIME_MS   100
+#define SLEEP_TIME_MS   50
 
 /* The devicetree node identifier for the "led0" alias. */
 #define LED0_NODE DT_ALIAS(led0)
@@ -30,23 +30,21 @@ int main(void)
 
     if(!gpio_is_ready_dt(&led))
     {
-      //  return 0;
+        return 0;
     }
 
     ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE);
     if(ret < 0)
     {
-       // return 0;
+        return 0;
     }
 
     while(1)
     {
-        ret = gpio_pin_toggle_dt(&led);
-        if(ret < 0)
-        {
-          //  return 0;
-        }
+        k_msleep(SLEEP_TIME_MS * 5); 
+        gpio_pin_toggle_dt(&led);
         k_msleep(SLEEP_TIME_MS);
+        gpio_pin_toggle_dt(&led);
     }
     return 0;
 }
