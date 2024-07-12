@@ -47,7 +47,7 @@ namespace namespace_management
                 thread_suspend::no
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
-            
+
             timeout_timer.start(timeout_timer_procces, timeout_timer_procces);
         }
 

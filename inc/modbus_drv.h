@@ -113,7 +113,7 @@ namespace device_modbus_drv
         *reg = ((uint16_t *)&modbus_regs)[addr];
 
         LOG_INF("Holding register read, addr %u", addr);
-        
+
         return 0;
     }
 
@@ -166,7 +166,7 @@ namespace device_modbus_drv
                 thread_inherit_perms::no,
                 thread_suspend::no
             );
-            t = thread(tcb, drv_modbus_stack(), attrs, task_modbus_drv, this);            
+            t = thread(tcb, drv_modbus_stack(), attrs, task_modbus_drv, this);
         }
         ~modbus_drv() = default;
         modbus_drv(modbus_drv &&) = delete;
@@ -175,7 +175,7 @@ namespace device_modbus_drv
         modbus_drv &operator=(const modbus_drv &) = delete;
     private:
         static void task_modbus_drv(modbus_drv *mb) noexcept
-        {            
+        {
             while(1)
             {
                 this_thread::sleep_for(500ms);
@@ -183,7 +183,7 @@ namespace device_modbus_drv
                 // burada modbus timeout hesaplanıp varsa güçler sıfırlanacak.
             }
         }
-    };    
+    };
 
     modbus_drv modbus;
 }
