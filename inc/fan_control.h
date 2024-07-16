@@ -23,6 +23,7 @@ namespace device_fan
 {
     using namespace zpp;
     using namespace std::chrono;
+    using namespace device_modbus_drv;
 #if !DT_NODE_EXISTS(DT_NODELABEL(fan))
 #error "Overlay for gipo node not properly defined."
 #endif
@@ -31,10 +32,16 @@ namespace device_fan
                             {
                                 0
                             });
+    static const struct gpio_dt_spec fan_fb =
+        GPIO_DT_SPEC_GET_OR(DT_NODELABEL(fanfb), gpios,
+                            {
+                                0
+                            });
     const milliseconds pwm_period_ms{16};
+    const uint32_t count_period{625}; // ~10sn
     milliseconds pwm_high_ms{pwm_period_ms / 2};
     milliseconds pwm_low_ms{pwm_period_ms / 2};
-    void *self;
+    void *self;    
 
     class fan_control
     {
@@ -43,6 +50,7 @@ namespace device_fan
         {
             device_fan::self = this;
             gpio_pin_configure_dt(&fan_pin, GPIO_OUTPUT_INACTIVE);
+            gpio_pin_configure_dt(&fan_fb, GPIO_INPUT);
         }
         ~fan_control() = default;
         fan_control(fan_control &&) = delete;
@@ -58,6 +66,7 @@ namespace device_fan
                 {
                     tmr.stop();
                     gpio_pin_set_dt(&fan_pin, false);
+                    fan_error = false;
                 }
                 else
                 {
@@ -73,11 +82,19 @@ namespace device_fan
             }
         }
 
+        bool get_fan_error()
+        {
+            return fan_error;
+        }
+
     private:
+        bool fan_error{false};
         uint8_t m_set {0};
         basic_timer<void(*)(timer_base *)> tmr;
         static void timer_callback(timer_base *t)
         {
+            static bool phase{false};
+            static uint32_t count{0};
             fan_control *slf = (fan_control *)device_fan::self;
             if(gpio_pin_get_dt(&fan_pin))
             {
@@ -89,6 +106,34 @@ namespace device_fan
                 gpio_pin_set_dt(&fan_pin, true);
                 slf->tmr.start(pwm_high_ms);
             }
+            //------------
+            if(phase)
+            {
+                if(gpio_pin_get_dt(&fan_fb))
+                {
+                    phase = false;
+                    slf->fan_error = false;
+                    count = 0;
+                }
+                else if(++count > count_period)
+                {                    
+                    slf->fan_error = true;
+                }
+            }
+            else
+            {
+                if(!gpio_pin_get_dt(&fan_fb))
+                {
+                    phase = true;
+                    slf->fan_error = false;
+                    count = 0;
+                }
+                else if(++count > count_period)
+                {
+                    slf->fan_error = true;
+                }
+            }
+            //------------
         }
     };
 }

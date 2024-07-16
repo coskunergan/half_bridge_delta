@@ -74,7 +74,13 @@ namespace namespace_management
                                    (*(uint16_t *)&modbus_regs.info_flags_c & 0xF) |
                                    (*(uint16_t *)&modbus_regs.info_flags_d & 0xF));
 
-
+                if(mng->fan.get_fan_error())
+                {
+                    modbus_regs.set_power_a = 0;
+                    modbus_regs.set_power_b = 0;
+                    modbus_regs.set_power_c = 0;
+                    modbus_regs.set_power_d = 0;
+                }
                 //--------------
                 //gpio_pin_toggle_dt(&led0);
                 //--------------

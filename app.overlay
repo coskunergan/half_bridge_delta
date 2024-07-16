@@ -8,7 +8,8 @@
 	aliases {
 		led0 = &led0;
 		led1 = &led1;
-		fan = &fan;					
+		fan = &fan;
+		fanfb = &fanfb;
 	};	
 
 	leds {
@@ -24,7 +25,11 @@
 		fan: fan_ {
 			gpios = <&gpioe 5 GPIO_ACTIVE_HIGH>;
 			label = "Fan PWM pin";
-		};									
+		};
+		fanfb: fan_feedback {
+			gpios = <&gpiod 2 GPIO_ACTIVE_LOW>;
+			label = "Fan Feedback Pulse pin";
+		};			
 	};	
 };	
 
