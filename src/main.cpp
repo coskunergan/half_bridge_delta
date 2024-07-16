@@ -9,8 +9,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/drivers/gpio.h>
 
-//#include "management.h"
-#include "modbus_drv.h"
+#include "management.h"
 
 /***********************************************************/
 int main(void)

@@ -17,7 +17,6 @@
 #include <zpp/timer.hpp>
 #include <chrono>
 
-
 namespace device_modbus_drv
 {
     using namespace zpp;
@@ -27,6 +26,8 @@ namespace device_modbus_drv
     const uint16_t drv_slave_id{1};
     const size_t drv_modbus_try_count{5};// ~5sn
     const milliseconds modbus_stream_check_delay{3s};
+    static condition_variable modbus_read_cv;
+    static condition_variable modbus_write_cv;
 
     typedef struct
     {
@@ -104,10 +105,13 @@ namespace device_modbus_drv
 
     static int holding_reg_rd(uint16_t addr, uint16_t *reg)
     {
-        gpio_pin_toggle_dt(&led0);
         if(addr >= (sizeof(modbus_regs) / 2))
         {
             return -ENOTSUP;
+        }
+        else
+        {
+            (void)modbus_read_cv.notify_all();
         }
 
         *reg = ((uint16_t *)&modbus_regs)[addr];
@@ -118,12 +122,15 @@ namespace device_modbus_drv
     }
 
     static int holding_reg_wr(uint16_t addr, uint16_t reg)
-    {
-        gpio_pin_toggle_dt(&led0);
+    {        
         if(addr >= (sizeof(modbus_regs) / 2))
         {
             return -ENOTSUP;
         }
+        else
+        {
+            (void)modbus_write_cv.notify_all();
+        }        
 
         ((uint16_t *)&modbus_regs)[addr] = reg;
 
@@ -167,19 +174,33 @@ namespace device_modbus_drv
                 thread_suspend::no
             );
             t = thread(tcb, drv_modbus_stack(), attrs, task_modbus_drv, this);
+            gpio_pin_configure_dt(&led0, GPIO_OUTPUT_ACTIVE);
         }
         ~modbus_drv() = default;
         modbus_drv(modbus_drv &&) = delete;
         modbus_drv &operator=(modbus_drv &&) = delete;
         modbus_drv(const modbus_drv &) = delete;
         modbus_drv &operator=(const modbus_drv &) = delete;
+
+        condition_variable &mb_read_cv()
+        {
+            return modbus_read_cv;
+        }
+
+        condition_variable &mb_write_cv()
+        {
+            return modbus_write_cv;
+        }        
+
     private:
         static void task_modbus_drv(modbus_drv *mb) noexcept
         {
+            mutex mb_mutex;
+            unique_lock lk(mb_mutex);            
             while(1)
-            {
-                this_thread::sleep_for(500ms);
-                gpio_pin_toggle_dt(&led0);
+            {                
+                (void)mb->mb_read_cv().try_wait_for(lk, 1000ms); 
+                gpio_pin_toggle_dt(&led0);                
                 // burada modbus timeout hesaplanıp varsa güçler sıfırlanacak.
             }
         }

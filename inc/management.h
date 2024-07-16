@@ -21,20 +21,22 @@
 #include <math.h>
 
 #include "modbus_drv.h"
+#include "fan_control.h"
 
 namespace namespace_management
 {
     using namespace zpp;
     using namespace std::chrono;
     using namespace device_modbus_drv;
+    using namespace device_fan;
     ZPP_THREAD_STACK_DEFINE(management_stack, 512);
-    const milliseconds timeout_timer_procces{800ms};
+    const milliseconds timeout_timer_procces{200ms};
     void *self;
-    static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 
     class management
     {
     public:
+        fan_control fan;
         management() :
             timeout_timer(basic_timer(timeout_timer_callback))
         {
@@ -47,7 +49,6 @@ namespace namespace_management
                 thread_suspend::no
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
-
             timeout_timer.start(timeout_timer_procces, timeout_timer_procces);
         }
 
@@ -57,7 +58,7 @@ namespace namespace_management
         static void timeout_timer_callback(timer_base *t)
         {
             //management *mng = (management *)namespace_management::self;
-            gpio_pin_toggle_dt(&led0);
+            //gpio_pin_toggle_dt(&led0);
         }
         static void task_management(management *mng) noexcept
         {
@@ -66,9 +67,14 @@ namespace namespace_management
 
             while(1)
             {
-                //(void)mng->modbus_tft::mb_read_cv().try_wait_for(lk, 500ms);
+                (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
 
-                this_thread::sleep_for(500ms);
+                mng->fan.fan_speed((*(uint16_t *)&modbus_regs.info_flags_a & 0xF) |
+                                   (*(uint16_t *)&modbus_regs.info_flags_b & 0xF) |
+                                   (*(uint16_t *)&modbus_regs.info_flags_c & 0xF) |
+                                   (*(uint16_t *)&modbus_regs.info_flags_d & 0xF));
+
+
                 //--------------
                 //gpio_pin_toggle_dt(&led0);
                 //--------------

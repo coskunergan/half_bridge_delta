@@ -7,9 +7,10 @@
 / {
 	aliases {
 		led0 = &led0;
-		led1 = &led1;					
+		led1 = &led1;
+		fan = &fan;					
 	};	
-	
+
 	leds {
 		compatible = "gpio-leds";
 		led0: led_0 {
@@ -19,7 +20,11 @@
 		led1: led_1 {
 			gpios = <&gpioa 7 GPIO_ACTIVE_LOW>;
 			label = "White LED Power";
-		};							
+		};	
+		fan: fan_ {
+			gpios = <&gpioe 5 GPIO_ACTIVE_HIGH>;
+			label = "Fan PWM pin";
+		};									
 	};	
 };	
 
