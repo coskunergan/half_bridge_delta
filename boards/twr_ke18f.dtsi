@@ -1,0 +1,46 @@
+
+#include <nxp/kinetis/MKE18F512VLL16-pinctrl.h>
+
+&pinctrl {
+	adc0_pins: adc0_pins {
+		group0 {
+			pinmux = <ADC0_SE5_PTB1>, /* Plate NTC A */
+					<ADC0_SE11_PTC3>, /* Plate NTC B */
+					<ADC0_SE13_PTC15>,/* Plate NTC C */
+					<ADC0_SE15_PTC17>,/* Plate NTC D */
+					<ADC0_SE2_PTA6>,  /* Current A */
+					<ADC0_SE3_PTA7>;  /* Current B */
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};
+	adc2_pins: adc2_pins {
+		group0 {
+			pinmux = <ADC2_SE1_PTD1>, /* Current C */
+					<ADC2_SE0_PTD0>,  /* Current D */
+					<ADC2_SE2_PTE7>,  /* NTC diode */
+					<ADC2_SE14_PTC8>;  /* NTC igbt */
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};	
+};
+
+&adc0 {
+	status = "okay";
+	sample-time = <12>;
+	pinctrl-0 = <&adc0_pins>;
+	pinctrl-names = "default";
+};
+
+&adc2 {
+	status = "okay";
+	sample-time = <12>;
+	pinctrl-0 = <&adc2_pins>;
+	pinctrl-names = "default";
+};
+
+
+
+
+
