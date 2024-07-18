@@ -35,6 +35,12 @@ namespace device_adc
 #define DT_SPEC_AND_COMMA(node_id, prop, idx) \
  	ADC_DT_SPEC_GET_BY_IDX(node_id, idx),
 
+    static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);  // TEST
+    static const struct gpio_dt_spec fan_pin = GPIO_DT_SPEC_GET_OR(DT_NODELABEL(fan), gpios, /// TEST
+            {
+                0
+            });
+
     static const struct adc_dt_spec adc_channels[] =
     {
         DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), io_channels, DT_SPEC_AND_COMMA)
@@ -44,13 +50,16 @@ namespace device_adc
     private:
         struct adc_sequence_options options;
         struct adc_sequence sequence;
-        const size_t channel_count = ARRAY_SIZE(adc_channels);
-        size_t channel_index;
+
         struct IsrContext
         {
             struct k_work work;
+            const size_t channel_count = ARRAY_SIZE(adc_channels);
+            size_t channel_index;
             int16_t buffer;
             int16_t sample[ARRAY_SIZE(adc_channels)];
+            size_t repeat_count[ARRAY_SIZE(adc_channels)];
+            size_t m_repeat_count[ARRAY_SIZE(adc_channels)];
             std::function<void(size_t, int16_t)> done_cb;
             std::function<void(size_t, int16_t)> done_cb_isr;
             enum adc_action state;
@@ -61,8 +70,9 @@ namespace device_adc
         ADC()
         {
             int err;
-            for(size_t i = 0U; i < channel_count; i++)
+            for(size_t i = 0U; i < isrContext.channel_count; i++)
             {
+                isrContext.m_repeat_count[i] = 1;
                 err = adc_channel_setup_dt(&adc_channels[i]);
                 if(err < 0)
                 {
@@ -90,8 +100,9 @@ namespace device_adc
                 .resolution = adc_channels[0].resolution,
             };
             isrContext.self = this;
-            channel_index = 0;
+            isrContext.channel_index = 0;
             isrContext.done_cb = std::move(handler);
+            isrContext.done_cb_isr = nullptr;
             isrContext.state = ADC_ACTION_CONTINUE;
             int res = adc_read_async(adc_channels[0].dev, &sequence, nullptr);
             assert(res == 0);
@@ -114,7 +125,7 @@ namespace device_adc
                 .resolution = adc_channels[0].resolution,
             };
             isrContext.self = this;
-            channel_index = 0;
+            isrContext.channel_index = 0;
             isrContext.done_cb = nullptr;
             isrContext.done_cb_isr = std::move(handler);
             isrContext.state = ADC_ACTION_CONTINUE;
@@ -125,6 +136,11 @@ namespace device_adc
         virtual void cancelRead()
         {
             isrContext.state = ADC_ACTION_FINISH;
+        }
+
+        virtual void set_channel_repeat(size_t idx, size_t repeat)
+        {
+            isrContext.repeat_count[idx] = repeat;
         }
 
         virtual int32_t get_voltage(size_t idx)
@@ -160,22 +176,23 @@ namespace device_adc
         static void _soft_isr(struct k_work *work)
         {
             IsrContext *context = CONTAINER_OF(work, IsrContext, work);
-            if(context->self->channel_count > 1)
+            gpio_pin_toggle_dt(&led0);// TEST
+            if(context->channel_count > 1)
             {
-                context->self->sequence.channels = BIT(adc_channels[context->self->channel_index].channel_cfg.channel_id);
-                context->self->sequence.resolution = adc_channels[context->self->channel_index].resolution;
-                int res = adc_read_async(adc_channels[context->self->channel_index].dev, &context->self->sequence, nullptr);
+                context->self->sequence.channels = BIT(adc_channels[context->channel_index].channel_cfg.channel_id);
+                context->self->sequence.resolution = adc_channels[context->channel_index].resolution;
+                int res = adc_read_async(adc_channels[context->channel_index].dev, &context->self->sequence, nullptr);
                 assert(res == 0);
             }
             if(context->done_cb)
             {
-                if(context->self->channel_index == 0)
+                if(context->channel_index == 0)
                 {
-                    context->done_cb(context->self->channel_count - 1, context->sample[context->self->channel_count - 1]);
+                    context->done_cb(context->channel_count - 1, context->sample[context->channel_count - 1]);
                 }
                 else
                 {
-                    context->done_cb(context->self->channel_index - 1, context->sample[context->self->channel_index - 1]);
+                    context->done_cb(context->channel_index - 1, context->sample[context->channel_index - 1]);
                 }
             }
         }
@@ -185,10 +202,11 @@ namespace device_adc
                                          uint16_t sampling_index __unused)
         {
             IsrContext *context = static_cast<IsrContext *>(seq->options->user_data);
-            context->sample[context->self->channel_index] = context->buffer;
+            context->sample[context->channel_index] = context->buffer;
             if(context->state != ADC_ACTION_FINISH)
             {
-                if(context->self->channel_count == 1)
+                gpio_pin_toggle_dt(&fan_pin); // TEST
+                if(context->channel_count == 1)
                 {
                     context->state = ADC_ACTION_REPEAT;
                     if(context->done_cb_isr)
@@ -200,37 +218,53 @@ namespace device_adc
                         k_work_submit(&context->work);
                     }
                 }
-                else if(++context->self->channel_index < context->self->channel_count)
-                {
-                    context->state = ADC_ACTION_CONTINUE;
-                    if(context->done_cb_isr)
-                    {
-                        context->done_cb_isr(context->self->channel_index - 1, context->sample[context->self->channel_index - 1]);
-                    }
-                    else
-                    {
-                        k_work_submit(&context->work);
-                    }
-                }
-                else
+                else if(context->channel_index == context->channel_count - 1)
                 {
                     if(context->state != ADC_ACTION_REPEAT)
                     {
                         context->state = ADC_ACTION_REPEAT;
-                        context->self->channel_index--;
                     }
                     else
                     {
-                        context->state = ADC_ACTION_CONTINUE;
-                        context->self->channel_index = 0;
-                        if(context->done_cb_isr)
-                        {
-                            context->done_cb_isr(context->self->channel_count - 1, context->sample[context->self->channel_count - 1]);
+                        if(context->m_repeat_count[context->channel_index] < context->repeat_count[context->channel_index])
+                        {                            
+                            ++context->m_repeat_count[context->channel_index];
+                            context->state = ADC_ACTION_REPEAT;
+                            if(context->done_cb_isr)
+                            {
+                                context->done_cb_isr(context->channel_index, context->sample[context->channel_index]);
+                            }
                         }
                         else
                         {
+                            context->m_repeat_count[context->channel_index] = 1;                            
+                            context->state = ADC_ACTION_CONTINUE;
+                            if(context->done_cb_isr)
+                            {
+                                context->done_cb_isr(context->channel_index, context->sample[context->channel_index]);
+                            }
+                            context->channel_index = 0;
                             k_work_submit(&context->work);
                         }
+                    }
+                }
+                else
+                {
+                    if(context->done_cb_isr)
+                    {
+                        context->done_cb_isr(context->channel_index, context->sample[context->channel_index]);
+                    }
+                    if(context->m_repeat_count[context->channel_index] < context->repeat_count[context->channel_index])
+                    {
+                        ++context->m_repeat_count[context->channel_index];
+                        context->state = ADC_ACTION_REPEAT;
+                    }
+                    else
+                    {
+                        context->m_repeat_count[context->channel_index] = 1;
+                        context->state = ADC_ACTION_CONTINUE;
+                        ++context->channel_index;
+                        k_work_submit(&context->work);
                     }
                 }
             }

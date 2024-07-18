@@ -77,7 +77,8 @@ namespace namespace_management
     uint32_t rms_ntc_igbt_val;
     uint32_t rms_ntc_igbt_sum;
 
-    const uint32_t rms_sample_num{256};
+    const uint32_t rms_sample_num{16};
+    const uint32_t rms_curr_sample_num{256};
 
     class management
     {
@@ -111,7 +112,12 @@ namespace namespace_management
             mutex mb_mutex;
             unique_lock lk(mb_mutex);
 
-            adc.readAsync(200us, [&](size_t idx, int16_t val)
+            adc.set_channel_repeat(adc_current_a, 32);
+            adc.set_channel_repeat(adc_current_b, 32);
+            adc.set_channel_repeat(adc_current_c, 32);
+            adc.set_channel_repeat(adc_current_d, 32);
+
+            adc.readAsyncISR(0us, [&](size_t idx, int16_t val)
             {
                 switch((adc_t)idx)
                 {
@@ -132,22 +138,22 @@ namespace namespace_management
                         rms_plate_ntc_d_sum += (val * val);
                         break;
                     case adc_current_a:
-                        rms_current_a_sum -= rms_current_a_sum / rms_sample_num;
+                        rms_current_a_sum -= rms_current_a_sum / rms_curr_sample_num;
                         val -= 2048;
                         rms_current_a_sum += (val * val);
                         break;
                     case adc_current_b:
-                        rms_current_b_sum -= rms_current_b_sum / rms_sample_num;
+                        rms_current_b_sum -= rms_current_b_sum / rms_curr_sample_num;
                         val -= 2048;
                         rms_current_b_sum += (val * val);
                         break;
                     case adc_current_c:
-                        rms_current_c_sum -= rms_current_c_sum / rms_sample_num;
+                        rms_current_c_sum -= rms_current_c_sum / rms_curr_sample_num;
                         val -= 2048;
                         rms_current_c_sum += (val * val);
                         break;
                     case adc_current_d:
-                        rms_current_d_sum -= rms_current_d_sum / rms_sample_num;
+                        rms_current_d_sum -= rms_current_d_sum / rms_curr_sample_num;
                         val -= 2048;
                         rms_current_d_sum += (val * val);
                         break;
@@ -166,7 +172,8 @@ namespace namespace_management
 
             while(1)
             {
-                (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
+                //(void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
+                this_thread::sleep_for(500ms);
 
                 rms_plate_ntc_a_val = (rms_plate_ntc_a_val == 0) ? 1 : rms_plate_ntc_a_val;
                 rms_plate_ntc_a_val = (rms_plate_ntc_a_val + ((rms_plate_ntc_a_sum / rms_sample_num) / rms_plate_ntc_a_val)) / 2;
@@ -178,14 +185,14 @@ namespace namespace_management
                 rms_plate_ntc_d_val = (rms_plate_ntc_d_val + ((rms_plate_ntc_d_sum / rms_sample_num) / rms_plate_ntc_d_val)) / 2;
 
                 rms_current_a_val = (rms_current_a_val == 0) ? 1 : rms_current_a_val;
-                rms_current_a_val = (rms_current_a_val + ((rms_current_a_sum / rms_sample_num) / rms_current_a_val)) / 2;
+                rms_current_a_val = (rms_current_a_val + ((rms_current_a_sum / rms_curr_sample_num) / rms_current_a_val)) / 2;
                 rms_current_b_val = (rms_current_b_val == 0) ? 1 : rms_current_b_val;
-                rms_current_b_val = (rms_current_b_val + ((rms_current_b_sum / rms_sample_num) / rms_current_b_val)) / 2;
+                rms_current_b_val = (rms_current_b_val + ((rms_current_b_sum / rms_curr_sample_num) / rms_current_b_val)) / 2;
                 rms_current_c_val = (rms_current_c_val == 0) ? 1 : rms_current_c_val;
-                rms_current_c_val = (rms_current_c_val + ((rms_current_c_sum / rms_sample_num) / rms_current_c_val)) / 2;
+                rms_current_c_val = (rms_current_c_val + ((rms_current_c_sum / rms_curr_sample_num) / rms_current_c_val)) / 2;
                 rms_current_d_val = (rms_current_d_val == 0) ? 1 : rms_current_d_val;
-                rms_current_d_val = (rms_current_d_val + ((rms_current_d_sum / rms_sample_num) / rms_current_d_val)) / 2;
-                
+                rms_current_d_val = (rms_current_d_val + ((rms_current_d_sum / rms_curr_sample_num) / rms_current_d_val)) / 2;
+
                 rms_ntc_diode_val = (rms_ntc_diode_val == 0) ? 1 : rms_ntc_diode_val;
                 rms_ntc_diode_val = (rms_ntc_diode_val + ((rms_ntc_diode_sum / rms_sample_num) / rms_ntc_diode_val)) / 2;
                 rms_ntc_igbt_val = (rms_ntc_igbt_val == 0) ? 1 : rms_ntc_igbt_val;
