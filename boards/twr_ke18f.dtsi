@@ -14,6 +14,7 @@
 			slew-rate = "slow";
 		};
 	};
+
 	adc2_pins: adc2_pins {
 		group0 {
 			pinmux = <ADC2_SE1_PTD1>, /* Current C */
@@ -24,6 +25,38 @@
 			slew-rate = "slow";
 		};
 	};	
+
+	ftm0_pins: ftm0_pins {
+		group0 {
+			pinmux = <FTM0_CH0_PTB12>;
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};
+
+	ftm1_pins: ftm1_pins {
+		group0 {
+			pinmux = <FTM1_CH6_PTA12>;
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};
+
+	ftm2_pins: ftm2_pins {
+		group0 {
+			pinmux = <FTM2_CH4_PTE10>;
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};	
+
+	ftm3_pins: ftm3_pins {
+		group0 {
+			pinmux = <FTM3_CH1_PTA3>;				
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};		
 };
 
 &adc0 {
@@ -39,6 +72,39 @@
 	pinctrl-0 = <&adc2_pins>;
 	pinctrl-names = "default";
 };
+
+&ftm0 {
+	status = "okay";
+	compatible = "nxp,kinetis-ftm-pwm";
+	#pwm-cells = <3>;
+	pinctrl-0 = <&ftm0_pins>;
+	pinctrl-names = "default";
+};
+
+&ftm1 {
+	status = "okay";
+	compatible = "nxp,kinetis-ftm-pwm";
+	#pwm-cells = <3>;
+	pinctrl-0 = <&ftm1_pins>;
+	pinctrl-names = "default";
+};
+
+&ftm2 {
+	status = "okay";
+	compatible = "nxp,kinetis-ftm-pwm";
+	#pwm-cells = <3>;
+	pinctrl-0 = <&ftm2_pins>;
+	pinctrl-names = "default";
+};
+
+&ftm3 {
+	status = "okay";
+	compatible = "nxp,kinetis-ftm-pwm";
+	#pwm-cells = <3>;
+	pinctrl-0 = <&ftm3_pins>;
+	pinctrl-names = "default";
+};
+
 
 
 

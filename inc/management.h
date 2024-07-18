@@ -11,6 +11,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/pwm.h>
 
 #include <zpp.hpp>
 #include <zpp/timer.hpp>
@@ -33,6 +34,10 @@ namespace namespace_management
     using namespace device_adc;
     ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
     const milliseconds timeout_timer_procces{200ms};
+    static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
+    static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
+    static const struct pwm_dt_spec pwm_ch3 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch3));
+    static const struct pwm_dt_spec pwm_ch4 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch4));
     void *self;
 
     typedef enum
@@ -169,6 +174,11 @@ namespace namespace_management
                         break;
                 }
             });
+
+            pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / 16);
+            pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / 8);
+            pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / 4);
+            pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / 2);
 
             while(1)
             {

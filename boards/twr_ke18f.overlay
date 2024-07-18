@@ -7,6 +7,10 @@
 		led1 = &led1;
 		fan = &fan;
 		fanfb = &fanfb;
+		pwm-ch4 = &ch4_pwm_pin;
+		pwm-ch3 = &ch3_pwm_pin;
+		pwm-ch2 = &ch2_pwm_pin;
+		pwm-ch1 = &ch1_pwm_pin;		
 	};	
 
 	leds {
@@ -32,7 +36,27 @@
 		/* adjust channel number according to pinmux in board.dts */
 		io-channels = <&adc0 5>, <&adc0 11>, <&adc0 13>, <&adc0 15>, <&adc0 2>, <&adc0 3>, <&adc2 1>, <&adc2 0>, <&adc2 2>, <&adc2 14>;
 		io-channel-names = "Plate NTC ChA", "Plate NTC ChB", "Plate NTC ChC", "Plate NTC ChD", "Current A", "Current B", "Current C", "Current D", "NTC Diode", "NTC igbt";
-	};			
+	};
+
+	pwmpins {
+		compatible = "pwm-leds";
+		ch4_pwm_pin: ch4_pwm {
+			pwms = <&ftm2 4 PWM_USEC(50) PWM_POLARITY_NORMAL>;
+			label = "PWM ch 4";
+		};
+		ch3_pwm_pin: ch3_pwm {
+			pwms = <&ftm1 6 PWM_USEC(50) PWM_POLARITY_NORMAL>;
+			label = "PWM ch 3";
+		};
+		ch2_pwm_pin: ch2_pwm {
+			pwms = <&ftm0 0 PWM_USEC(50) PWM_POLARITY_NORMAL>;
+			label = "PWM ch 2";
+		};
+		ch1_pwm_pin: ch1_pwm {
+			pwms = <&ftm3 1 PWM_USEC(50) PWM_POLARITY_NORMAL>;
+			label = "PWM ch 1";
+		};
+	};				
 };	
 
 
@@ -128,4 +152,5 @@
 		zephyr,resolution = <12>;
 	};		
 };
+
 
