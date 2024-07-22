@@ -25,7 +25,7 @@ namespace device_modbus_slave
     {
     public:
         modbus_slave(const char *dev, const modbus_iface_param param)
-        {            
+        {
             client_iface = modbus_iface_get_by_name(dev);
             if(modbus_init_server(client_iface, param))
             {

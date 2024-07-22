@@ -38,6 +38,10 @@ namespace namespace_management
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
     static const struct pwm_dt_spec pwm_ch3 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch3));
     static const struct pwm_dt_spec pwm_ch4 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch4));
+    static const struct gpio_dt_spec pwm_sd1 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd1), gpios);
+    static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
+    static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
+    static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     void *self;
 
     typedef enum
@@ -117,6 +121,11 @@ namespace namespace_management
             mutex mb_mutex;
             unique_lock lk(mb_mutex);
 
+            gpio_pin_configure_dt(&pwm_sd1, GPIO_OUTPUT_ACTIVE);
+            gpio_pin_configure_dt(&pwm_sd2, GPIO_OUTPUT_ACTIVE);
+            gpio_pin_configure_dt(&pwm_sd3, GPIO_OUTPUT_ACTIVE);
+            gpio_pin_configure_dt(&pwm_sd4, GPIO_OUTPUT_ACTIVE);
+
             adc.set_channel_repeat(adc_current_a, 32);
             adc.set_channel_repeat(adc_current_b, 32);
             adc.set_channel_repeat(adc_current_c, 32);
@@ -175,10 +184,7 @@ namespace namespace_management
                 }
             });
 
-            pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / 16);
-            pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / 8);
-            pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / 4);
-            pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / 2);
+
 
             while(1)
             {
@@ -217,7 +223,6 @@ namespace namespace_management
                 modbus_regs.current_b = rms_current_b_val;
                 modbus_regs.current_c = rms_current_c_val;
                 modbus_regs.current_d = rms_current_d_val;
-                modbus_regs.current_d = rms_current_d_val;
 
                 modbus_regs.igbt_temp_a = rms_ntc_diode_val;
                 modbus_regs.igbt_temp_b = rms_ntc_igbt_val;
@@ -234,6 +239,18 @@ namespace namespace_management
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
+
+                pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / modbus_regs.set_power_a));
+                pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / modbus_regs.set_power_b));
+                pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / (2000 / modbus_regs.set_power_c));
+                pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / (2000 / modbus_regs.set_power_d));
+
+
+                gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
+                gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
+                gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
+                gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
+
             }
         }
     };

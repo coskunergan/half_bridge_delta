@@ -122,7 +122,7 @@ namespace device_modbus_drv
     }
 
     static int holding_reg_wr(uint16_t addr, uint16_t reg)
-    {        
+    {
         if(addr > 24 || addr < 20)
         {
             return -ENOTSUP;
@@ -130,7 +130,7 @@ namespace device_modbus_drv
         else
         {
             (void)modbus_write_cv.notify_all();
-        }        
+        }
 
         ((uint16_t *)&modbus_regs)[addr] = reg;
 
@@ -190,20 +190,20 @@ namespace device_modbus_drv
         condition_variable &mb_write_cv()
         {
             return modbus_write_cv;
-        }        
+        }
 
     private:
         static void task_modbus_drv(modbus_drv *mb) noexcept
         {
             uint8_t count{0};
             mutex mb_mutex;
-            unique_lock lk(mb_mutex);     
+            unique_lock lk(mb_mutex);
             modbus_regs.drv_checksum = 0x1234;
             modbus_regs.drv_version = DRV_VERSION;
             while(1)
-            {                
+            {
                 if(mb->mb_read_cv().try_wait_for(lk, 1000ms))
-                {   
+                {
                     count = 0;
                 }
                 else if(++count > 3)
@@ -211,9 +211,9 @@ namespace device_modbus_drv
                     modbus_regs.set_power_a = 0;
                     modbus_regs.set_power_b = 0;
                     modbus_regs.set_power_c = 0;
-                    modbus_regs.set_power_d = 0;                    
+                    modbus_regs.set_power_d = 0;
                 }
-                //gpio_pin_toggle_dt(&led0);                
+                //gpio_pin_toggle_dt(&led0);
             }
         }
     };

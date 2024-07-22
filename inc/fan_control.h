@@ -41,7 +41,7 @@ namespace device_fan
     const uint32_t count_period{625}; // ~10sn
     milliseconds pwm_high_ms{pwm_period_ms / 2};
     milliseconds pwm_low_ms{pwm_period_ms / 2};
-    void *self;    
+    void *self;
 
     class fan_control
     {
@@ -116,7 +116,7 @@ namespace device_fan
                     count = 0;
                 }
                 else if(++count > count_period)
-                {                    
+                {
                     slf->fan_error = true;
                 }
             }

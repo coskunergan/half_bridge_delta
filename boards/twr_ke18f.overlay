@@ -4,13 +4,16 @@
 / {
 	aliases {
 		led0 = &led0;
-		led1 = &led1;
 		fan = &fan;
 		fanfb = &fanfb;
 		pwm-ch4 = &ch4_pwm_pin;
 		pwm-ch3 = &ch3_pwm_pin;
 		pwm-ch2 = &ch2_pwm_pin;
-		pwm-ch1 = &ch1_pwm_pin;		
+		pwm-ch1 = &ch1_pwm_pin;	
+		pwm-sd1 = &pwmsd1;		
+		pwm-sd2 = &pwmsd2;		
+		pwm-sd3 = &pwmsd3;		
+		pwm-sd4 = &pwmsd4;		
 	};	
 
 	leds {
@@ -19,9 +22,21 @@
 			gpios = <&gpioe 8 GPIO_ACTIVE_LOW>;
 			label = "Red LED Power";
 		};
-		led1: led_1 {
-			gpios = <&gpioa 7 GPIO_ACTIVE_LOW>;
-			label = "White LED Power";
+		pwmsd1: pwm_sd1 {
+			gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
+			label = "PWM Shutdown1 pin";
+		};	
+		pwmsd2: pwm_sd2 {
+			gpios = <&gpiob 3 GPIO_ACTIVE_LOW>;
+			label = "PWM Shutdown2 pin";
+		};	
+		pwmsd3: pwm_sd3 {
+			gpios = <&gpiob 2 GPIO_ACTIVE_LOW>;
+			label = "PWM Shutdown3 pin";
+		};	
+		pwmsd4: pwm_sd4 {
+			gpios = <&gpiob 0 GPIO_ACTIVE_LOW>;
+			label = "PWM Shutdown4 pin";
 		};	
 		fan: fan_ {
 			gpios = <&gpioe 5 GPIO_ACTIVE_HIGH>;

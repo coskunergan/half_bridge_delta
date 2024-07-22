@@ -227,7 +227,7 @@ namespace device_adc
                     else
                     {
                         if(context->m_repeat_count[context->channel_index] < context->repeat_count[context->channel_index])
-                        {                            
+                        {
                             ++context->m_repeat_count[context->channel_index];
                             context->state = ADC_ACTION_REPEAT;
                             if(context->done_cb_isr)
@@ -237,7 +237,7 @@ namespace device_adc
                         }
                         else
                         {
-                            context->m_repeat_count[context->channel_index] = 1;                            
+                            context->m_repeat_count[context->channel_index] = 1;
                             context->state = ADC_ACTION_CONTINUE;
                             if(context->done_cb_isr)
                             {
