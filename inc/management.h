@@ -33,7 +33,8 @@ namespace namespace_management
     using namespace device_fan;
     using namespace device_adc;
     ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
-    const milliseconds timeout_timer_procces{200ms};
+    const milliseconds calc_timer_procces{200ms};
+    static const struct gpio_dt_spec relay = GPIO_DT_SPEC_GET(DT_ALIAS(relay), gpios);
     static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
     static const struct pwm_dt_spec pwm_ch3 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch3));
@@ -42,6 +43,7 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
+    const size_t auto_system_off_count{30};
     void *self;
 
     typedef enum
@@ -94,7 +96,8 @@ namespace namespace_management
     public:
         fan_control fan;
         management() :
-            timeout_timer(basic_timer(timeout_timer_callback))
+            calc_timer(basic_timer(calc_timer_callback)),
+            second_timer(basic_timer(second_timer_callback))
         {
             namespace_management::self = this;
             static thread_data tcb;
@@ -105,13 +108,28 @@ namespace namespace_management
                 thread_suspend::no
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
-            timeout_timer.start(timeout_timer_procces, timeout_timer_procces);
+            calc_timer.start(calc_timer_procces, calc_timer_procces);
+            second_timer.start(1s, 1s);
         }
 
     private:
-        basic_timer<void(*)(timer_base *)> timeout_timer;
-
-        static void timeout_timer_callback(timer_base *t)
+        basic_timer<void(*)(timer_base *)> calc_timer;
+        basic_timer<void(*)(timer_base *)> second_timer;
+        static void second_timer_callback(timer_base *t)
+        {
+            management *mng = (management *)namespace_management::self;
+            static uint32_t off_count = 0;
+            if(mng->fan.get_fan_speed() | modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
+            {
+                off_count = 0;
+                gpio_pin_set_dt(&relay, true);
+            }
+            else if(++off_count > auto_system_off_count)
+            {
+                gpio_pin_set_dt(&relay, false);
+            }
+        }
+        static void calc_timer_callback(timer_base *t)
         {
             //management *mng = (management *)namespace_management::self;
             //gpio_pin_toggle_dt(&led0);
@@ -125,6 +143,7 @@ namespace namespace_management
             gpio_pin_configure_dt(&pwm_sd2, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd3, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd4, GPIO_OUTPUT_ACTIVE);
+            gpio_pin_configure_dt(&relay, GPIO_OUTPUT_INACTIVE);
 
             adc.set_channel_repeat(adc_current_a, 32);
             adc.set_channel_repeat(adc_current_b, 32);
@@ -183,8 +202,6 @@ namespace namespace_management
                         break;
                 }
             });
-
-
 
             while(1)
             {
@@ -245,12 +262,10 @@ namespace namespace_management
                 pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / (2000 / modbus_regs.set_power_c));
                 pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / (2000 / modbus_regs.set_power_d));
 
-
                 gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
                 gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
                 gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
                 gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
-
             }
         }
     };

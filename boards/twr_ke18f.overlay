@@ -13,7 +13,8 @@
 		pwm-sd1 = &pwmsd1;		
 		pwm-sd2 = &pwmsd2;		
 		pwm-sd3 = &pwmsd3;		
-		pwm-sd4 = &pwmsd4;		
+		pwm-sd4 = &pwmsd4;
+		relay = &relay;		
 	};	
 
 	leds {
@@ -22,6 +23,10 @@
 			gpios = <&gpioe 8 GPIO_ACTIVE_LOW>;
 			label = "Red LED Power";
 		};
+		relay: relay_pin {
+			gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
+			label = "relay pin out";
+		};	
 		pwmsd1: pwm_sd1 {
 			gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
 			label = "PWM Shutdown1 pin";
@@ -82,7 +87,7 @@
 	modbus0 {
 		compatible = "zephyr,modbus-serial";
 		status = "okay";
-		de-gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;	
+		de-gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;	
 	};	
 };
 

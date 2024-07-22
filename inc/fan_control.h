@@ -82,6 +82,11 @@ namespace device_fan
             }
         }
 
+        uint8_t get_fan_speed()
+        {
+            return m_set;
+        }
+
         bool get_fan_error()
         {
             return fan_error;
