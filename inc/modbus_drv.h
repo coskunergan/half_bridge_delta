@@ -213,7 +213,7 @@ namespace device_modbus_drv
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
-                //gpio_pin_toggle_dt(&led0);
+                gpio_pin_toggle_dt(&led0);
             }
         }
     };

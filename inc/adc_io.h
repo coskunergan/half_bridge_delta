@@ -35,11 +35,11 @@ namespace device_adc
 #define DT_SPEC_AND_COMMA(node_id, prop, idx) \
  	ADC_DT_SPEC_GET_BY_IDX(node_id, idx),
 
-    static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);  // TEST
-    static const struct gpio_dt_spec fan_pin = GPIO_DT_SPEC_GET_OR(DT_NODELABEL(fan), gpios, /// TEST
-            {
-                0
-            });
+    //static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);  // TEST
+    //static const struct gpio_dt_spec fan_pin = GPIO_DT_SPEC_GET_OR(DT_NODELABEL(fan), gpios, /// TEST
+    //        {
+    //            0
+    //        });
 
     static const struct adc_dt_spec adc_channels[] =
     {
@@ -176,7 +176,7 @@ namespace device_adc
         static void _soft_isr(struct k_work *work)
         {
             IsrContext *context = CONTAINER_OF(work, IsrContext, work);
-            gpio_pin_toggle_dt(&led0);// TEST
+            //gpio_pin_toggle_dt(&led0);// TEST
             if(context->channel_count > 1)
             {
                 context->self->sequence.channels = BIT(adc_channels[context->channel_index].channel_cfg.channel_id);
@@ -205,7 +205,7 @@ namespace device_adc
             context->sample[context->channel_index] = context->buffer;
             if(context->state != ADC_ACTION_FINISH)
             {
-                gpio_pin_toggle_dt(&fan_pin); // TEST
+                //gpio_pin_toggle_dt(&fan_pin); // TEST
                 if(context->channel_count == 1)
                 {
                     context->state = ADC_ACTION_REPEAT;

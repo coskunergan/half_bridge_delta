@@ -33,7 +33,7 @@ namespace namespace_management
     using namespace device_fan;
     using namespace device_adc;
     ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
-    const milliseconds calc_timer_procces{200ms};
+    const milliseconds calc_timer_procces{200ms};    
     static const struct gpio_dt_spec relay = GPIO_DT_SPEC_GET(DT_ALIAS(relay), gpios);
     static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
@@ -43,8 +43,9 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
-    const size_t auto_system_off_count{30};
+    const size_t auto_system_off_count{5};
     void *self;
+    struct k_work work;
 
     typedef enum
     {
@@ -97,6 +98,7 @@ namespace namespace_management
         fan_control fan;
         management() :
             calc_timer(basic_timer(calc_timer_callback)),
+            relay_clock_timer(basic_timer(relay_clock_timer_callback)),
             second_timer(basic_timer(second_timer_callback))
         {
             namespace_management::self = this;
@@ -109,30 +111,87 @@ namespace namespace_management
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
             calc_timer.start(calc_timer_procces, calc_timer_procces);
+            relay_clock_timer.start(250us, 250us);
             second_timer.start(1s, 1s);
+            k_work_init(&work, calc_work);
         }
 
     private:
+        bool relay_state{false};
         basic_timer<void(*)(timer_base *)> calc_timer;
+        basic_timer<void(*)(timer_base *)> relay_clock_timer;
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
             management *mng = (management *)namespace_management::self;
+            //----- relay control ------
             static uint32_t off_count = 0;
             if(mng->fan.get_fan_speed() | modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
             {
                 off_count = 0;
-                gpio_pin_set_dt(&relay, true);
+                mng->relay_state = true;
             }
             else if(++off_count > auto_system_off_count)
+            {
+                mng->relay_state = false;
+            }
+            //--------------------------
+        }
+        static void calc_timer_callback(timer_base *t)
+        {
+            k_work_submit(&work);
+        }
+        static void relay_clock_timer_callback(timer_base *t)
+        {
+            management *mng = (management *)namespace_management::self;
+            if(mng->relay_state)
+            {
+                gpio_pin_toggle_dt(&relay);
+            }
+            else
             {
                 gpio_pin_set_dt(&relay, false);
             }
         }
-        static void calc_timer_callback(timer_base *t)
+        static void calc_work(struct k_work *work)
         {
-            //management *mng = (management *)namespace_management::self;
-            //gpio_pin_toggle_dt(&led0);
+            management *mng = (management *)namespace_management::self;
+            rms_plate_ntc_a_val = (rms_plate_ntc_a_val == 0) ? 1 : rms_plate_ntc_a_val;
+            rms_plate_ntc_a_val = (rms_plate_ntc_a_val + ((rms_plate_ntc_a_sum / rms_sample_num) / rms_plate_ntc_a_val)) / 2;
+            rms_plate_ntc_b_val = (rms_plate_ntc_b_val == 0) ? 1 : rms_plate_ntc_b_val;
+            rms_plate_ntc_b_val = (rms_plate_ntc_b_val + ((rms_plate_ntc_b_sum / rms_sample_num) / rms_plate_ntc_b_val)) / 2;
+            rms_plate_ntc_c_val = (rms_plate_ntc_c_val == 0) ? 1 : rms_plate_ntc_c_val;
+            rms_plate_ntc_c_val = (rms_plate_ntc_c_val + ((rms_plate_ntc_c_sum / rms_sample_num) / rms_plate_ntc_c_val)) / 2;
+            rms_plate_ntc_d_val = (rms_plate_ntc_d_val == 0) ? 1 : rms_plate_ntc_d_val;
+            rms_plate_ntc_d_val = (rms_plate_ntc_d_val + ((rms_plate_ntc_d_sum / rms_sample_num) / rms_plate_ntc_d_val)) / 2;
+
+            rms_current_a_val = (rms_current_a_val == 0) ? 1 : rms_current_a_val;
+            rms_current_a_val = (rms_current_a_val + ((rms_current_a_sum / rms_curr_sample_num) / rms_current_a_val)) / 2;
+            rms_current_b_val = (rms_current_b_val == 0) ? 1 : rms_current_b_val;
+            rms_current_b_val = (rms_current_b_val + ((rms_current_b_sum / rms_curr_sample_num) / rms_current_b_val)) / 2;
+            rms_current_c_val = (rms_current_c_val == 0) ? 1 : rms_current_c_val;
+            rms_current_c_val = (rms_current_c_val + ((rms_current_c_sum / rms_curr_sample_num) / rms_current_c_val)) / 2;
+            rms_current_d_val = (rms_current_d_val == 0) ? 1 : rms_current_d_val;
+            rms_current_d_val = (rms_current_d_val + ((rms_current_d_sum / rms_curr_sample_num) / rms_current_d_val)) / 2;
+
+            rms_ntc_diode_val = (rms_ntc_diode_val == 0) ? 1 : rms_ntc_diode_val;
+            rms_ntc_diode_val = (rms_ntc_diode_val + ((rms_ntc_diode_sum / rms_sample_num) / rms_ntc_diode_val)) / 2;
+            rms_ntc_igbt_val = (rms_ntc_igbt_val == 0) ? 1 : rms_ntc_igbt_val;
+            rms_ntc_igbt_val = (rms_ntc_igbt_val + ((rms_ntc_igbt_sum / rms_sample_num) / rms_ntc_igbt_val)) / 2;
+
+            uint8_t fan_i = 0;
+            uint8_t fan_d = 0;
+            if(rms_ntc_igbt_val > 2400)
+            {
+                fan_i = (rms_ntc_igbt_val - 2400) / 100;
+                fan_i = (fan_i > 15) ? 15 : fan_i;
+            }
+            if(rms_ntc_diode_val > 2400)
+            {
+                fan_d = (rms_ntc_diode_val - 2400) / 100;
+                fan_d = (fan_d > 15) ? 15 : fan_d;
+            }
+            mng->fan.fan_speed(MAX(fan_i, fan_d));
         }
         static void task_management(management *mng) noexcept
         {
@@ -205,31 +264,8 @@ namespace namespace_management
 
             while(1)
             {
-                //(void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
-                this_thread::sleep_for(500ms);
-
-                rms_plate_ntc_a_val = (rms_plate_ntc_a_val == 0) ? 1 : rms_plate_ntc_a_val;
-                rms_plate_ntc_a_val = (rms_plate_ntc_a_val + ((rms_plate_ntc_a_sum / rms_sample_num) / rms_plate_ntc_a_val)) / 2;
-                rms_plate_ntc_b_val = (rms_plate_ntc_b_val == 0) ? 1 : rms_plate_ntc_b_val;
-                rms_plate_ntc_b_val = (rms_plate_ntc_b_val + ((rms_plate_ntc_b_sum / rms_sample_num) / rms_plate_ntc_b_val)) / 2;
-                rms_plate_ntc_c_val = (rms_plate_ntc_c_val == 0) ? 1 : rms_plate_ntc_c_val;
-                rms_plate_ntc_c_val = (rms_plate_ntc_c_val + ((rms_plate_ntc_c_sum / rms_sample_num) / rms_plate_ntc_c_val)) / 2;
-                rms_plate_ntc_d_val = (rms_plate_ntc_d_val == 0) ? 1 : rms_plate_ntc_d_val;
-                rms_plate_ntc_d_val = (rms_plate_ntc_d_val + ((rms_plate_ntc_d_sum / rms_sample_num) / rms_plate_ntc_d_val)) / 2;
-
-                rms_current_a_val = (rms_current_a_val == 0) ? 1 : rms_current_a_val;
-                rms_current_a_val = (rms_current_a_val + ((rms_current_a_sum / rms_curr_sample_num) / rms_current_a_val)) / 2;
-                rms_current_b_val = (rms_current_b_val == 0) ? 1 : rms_current_b_val;
-                rms_current_b_val = (rms_current_b_val + ((rms_current_b_sum / rms_curr_sample_num) / rms_current_b_val)) / 2;
-                rms_current_c_val = (rms_current_c_val == 0) ? 1 : rms_current_c_val;
-                rms_current_c_val = (rms_current_c_val + ((rms_current_c_sum / rms_curr_sample_num) / rms_current_c_val)) / 2;
-                rms_current_d_val = (rms_current_d_val == 0) ? 1 : rms_current_d_val;
-                rms_current_d_val = (rms_current_d_val + ((rms_current_d_sum / rms_curr_sample_num) / rms_current_d_val)) / 2;
-
-                rms_ntc_diode_val = (rms_ntc_diode_val == 0) ? 1 : rms_ntc_diode_val;
-                rms_ntc_diode_val = (rms_ntc_diode_val + ((rms_ntc_diode_sum / rms_sample_num) / rms_ntc_diode_val)) / 2;
-                rms_ntc_igbt_val = (rms_ntc_igbt_val == 0) ? 1 : rms_ntc_igbt_val;
-                rms_ntc_igbt_val = (rms_ntc_igbt_val + ((rms_ntc_igbt_sum / rms_sample_num) / rms_ntc_igbt_val)) / 2;
+                (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
+                //this_thread::sleep_for(500ms);
 
                 modbus_regs.plate_temp_a = rms_plate_ntc_a_val;
                 modbus_regs.plate_temp_b = rms_plate_ntc_b_val;
@@ -244,10 +280,14 @@ namespace namespace_management
                 modbus_regs.igbt_temp_a = rms_ntc_diode_val;
                 modbus_regs.igbt_temp_b = rms_ntc_igbt_val;
 
-                mng->fan.fan_speed((*(uint16_t *)&modbus_regs.info_flags_a & 0xF) |
-                                   (*(uint16_t *)&modbus_regs.info_flags_b & 0xF) |
-                                   (*(uint16_t *)&modbus_regs.info_flags_c & 0xF) |
-                                   (*(uint16_t *)&modbus_regs.info_flags_d & 0xF));
+                *(uint16_t *)&modbus_regs.info_flags_a &= 0xFFF0;
+                *(uint16_t *)&modbus_regs.info_flags_b &= 0xFFF0;
+                *(uint16_t *)&modbus_regs.info_flags_c &= 0xFFF0;
+                *(uint16_t *)&modbus_regs.info_flags_d &= 0xFFF0;
+                *(uint16_t *)&modbus_regs.info_flags_a |= mng->fan.get_fan_speed();
+                *(uint16_t *)&modbus_regs.info_flags_b |= mng->fan.get_fan_speed();
+                *(uint16_t *)&modbus_regs.info_flags_c |= mng->fan.get_fan_speed();
+                *(uint16_t *)&modbus_regs.info_flags_d |= mng->fan.get_fan_speed();
 
                 if(mng->fan.get_fan_error())
                 {
@@ -256,16 +296,15 @@ namespace namespace_management
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
-
-                pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / modbus_regs.set_power_a));
-                pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / modbus_regs.set_power_b));
-                pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / (2000 / modbus_regs.set_power_c));
-                pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / (2000 / modbus_regs.set_power_d));
-
                 gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
                 gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
                 gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
                 gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
+
+                pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / ((modbus_regs.set_power_a) ? modbus_regs.set_power_a : 1)));
+                pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / ((modbus_regs.set_power_b) ? modbus_regs.set_power_b : 1)));
+                pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / (2000 / ((modbus_regs.set_power_c) ? modbus_regs.set_power_c : 1)));
+                pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / (2000 / ((modbus_regs.set_power_d) ? modbus_regs.set_power_d : 1)));
             }
         }
     };
