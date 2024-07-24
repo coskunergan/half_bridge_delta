@@ -33,8 +33,8 @@ namespace namespace_management
     using namespace device_fan;
     using namespace device_adc;
     ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
-    const milliseconds calc_timer_procces{200ms};    
-    static const struct gpio_dt_spec relay = GPIO_DT_SPEC_GET(DT_ALIAS(relay), gpios);
+    const milliseconds calc_timer_procces{200ms};
+    static const struct pwm_dt_spec pwm_relay = PWM_DT_SPEC_GET(DT_ALIAS(pwm_relay));
     static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
     static const struct pwm_dt_spec pwm_ch3 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch3));
@@ -89,7 +89,7 @@ namespace namespace_management
     uint32_t rms_ntc_igbt_val;
     uint32_t rms_ntc_igbt_sum;
 
-    const uint32_t rms_sample_num{16};
+    const uint32_t rms_sample_num{8};
     const uint32_t rms_curr_sample_num{256};
 
     class management
@@ -98,7 +98,6 @@ namespace namespace_management
         fan_control fan;
         management() :
             calc_timer(basic_timer(calc_timer_callback)),
-            relay_clock_timer(basic_timer(relay_clock_timer_callback)),
             second_timer(basic_timer(second_timer_callback))
         {
             namespace_management::self = this;
@@ -111,15 +110,13 @@ namespace namespace_management
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
             calc_timer.start(calc_timer_procces, calc_timer_procces);
-            relay_clock_timer.start(250us, 250us);
-            second_timer.start(1s, 1s);
+            second_timer.start(3s, 1s);
             k_work_init(&work, calc_work);
         }
 
     private:
         bool relay_state{false};
         basic_timer<void(*)(timer_base *)> calc_timer;
-        basic_timer<void(*)(timer_base *)> relay_clock_timer;
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -141,18 +138,7 @@ namespace namespace_management
         {
             k_work_submit(&work);
         }
-        static void relay_clock_timer_callback(timer_base *t)
-        {
-            management *mng = (management *)namespace_management::self;
-            if(mng->relay_state)
-            {
-                gpio_pin_toggle_dt(&relay);
-            }
-            else
-            {
-                gpio_pin_set_dt(&relay, false);
-            }
-        }
+
         static void calc_work(struct k_work *work)
         {
             management *mng = (management *)namespace_management::self;
@@ -202,7 +188,6 @@ namespace namespace_management
             gpio_pin_configure_dt(&pwm_sd2, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd3, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd4, GPIO_OUTPUT_ACTIVE);
-            gpio_pin_configure_dt(&relay, GPIO_OUTPUT_INACTIVE);
 
             adc.set_channel_repeat(adc_current_a, 32);
             adc.set_channel_repeat(adc_current_b, 32);
@@ -300,6 +285,8 @@ namespace namespace_management
                 gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
                 gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
                 gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
+
+                pwm_set_pulse_dt(&pwm_relay, ((mng->relay_state) ? pwm_relay.period / 2 : 0));
 
                 pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / ((modbus_regs.set_power_a) ? modbus_regs.set_power_a : 1)));
                 pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / ((modbus_regs.set_power_b) ? modbus_regs.set_power_b : 1)));

@@ -28,7 +28,8 @@
 
 	ftm0_pins: ftm0_pins {
 		group0 {
-			pinmux = <FTM0_CH0_PTB12>;
+			pinmux = <FTM0_CH0_PTB12>,
+						<FTM0_CH5_PTB5>;
 			drive-strength = "low";
 			slew-rate = "slow";
 		};
@@ -56,7 +57,7 @@
 			drive-strength = "low";
 			slew-rate = "slow";
 		};
-	};		
+	};
 };
 
 &adc0 {

@@ -36,10 +36,7 @@ namespace device_adc
  	ADC_DT_SPEC_GET_BY_IDX(node_id, idx),
 
     //static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);  // TEST
-    //static const struct gpio_dt_spec fan_pin = GPIO_DT_SPEC_GET_OR(DT_NODELABEL(fan), gpios, /// TEST
-    //        {
-    //            0
-    //        });
+    //static const struct gpio_dt_spec fan_pin = GPIO_DT_SPEC_GET(DT_ALIAS(fan), gpios);
 
     static const struct adc_dt_spec adc_channels[] =
     {

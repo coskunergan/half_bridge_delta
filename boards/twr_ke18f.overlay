@@ -6,6 +6,7 @@
 		led0 = &led0;
 		fan = &fan;
 		fanfb = &fanfb;
+		pwm-relay = &relay_pwm_pin;		
 		pwm-ch4 = &ch4_pwm_pin;
 		pwm-ch3 = &ch3_pwm_pin;
 		pwm-ch2 = &ch2_pwm_pin;
@@ -14,7 +15,6 @@
 		pwm-sd2 = &pwmsd2;		
 		pwm-sd3 = &pwmsd3;		
 		pwm-sd4 = &pwmsd4;
-		relay = &relay;		
 	};	
 
 	leds {
@@ -22,10 +22,6 @@
 		led0: led_0 {
 			gpios = <&gpioe 8 GPIO_ACTIVE_LOW>;
 			label = "Red LED Power";
-		};
-		relay: relay_pin {
-			gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
-			label = "relay pin out";
 		};	
 		pwmsd1: pwm_sd1 {
 			gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
@@ -42,7 +38,11 @@
 		pwmsd4: pwm_sd4 {
 			gpios = <&gpiob 0 GPIO_ACTIVE_LOW>;
 			label = "PWM Shutdown4 pin";
-		};	
+		};
+		pwmrelay: pwm_relay {
+			gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
+			label = "realay clock pin";
+		};			
 		fan: fan_ {
 			gpios = <&gpioe 5 GPIO_ACTIVE_HIGH>;
 			label = "Fan PWM pin";
@@ -76,6 +76,10 @@
 			pwms = <&ftm3 1 PWM_USEC(50) PWM_POLARITY_NORMAL>;
 			label = "PWM ch 1";
 		};
+		relay_pwm_pin: relay_pwm {
+			pwms = <&ftm0 5 PWM_USEC(50) PWM_POLARITY_NORMAL>;
+			label = "relay clock pin";
+		};		
 	};				
 };	
 
