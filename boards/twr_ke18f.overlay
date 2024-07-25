@@ -6,6 +6,7 @@
 		led0 = &led0;
 		fan = &fan;
 		fanfb = &fanfb;
+		phase = &phase;
 		pwm-relay = &relay_pwm_pin;		
 		pwm-ch4 = &ch4_pwm_pin;
 		pwm-ch3 = &ch3_pwm_pin;
@@ -50,7 +51,11 @@
 		fanfb: fan_feedback {
 			gpios = <&gpiod 2 GPIO_ACTIVE_LOW>;
 			label = "Fan Feedback Pulse pin";
-		};			
+		};
+		phase: phase_dedect {
+			gpios = <&gpioa 2 GPIO_ACTIVE_LOW>;
+			label = "Phase dedect pin";
+		};				
 	};
 	zephyr,user {
 		/* adjust channel number according to pinmux in board.dts */

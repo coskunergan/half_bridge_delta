@@ -33,7 +33,6 @@ namespace namespace_management
     using namespace device_fan;
     using namespace device_adc;
     ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
-    const milliseconds calc_timer_procces{200ms};
     static const struct pwm_dt_spec pwm_relay = PWM_DT_SPEC_GET(DT_ALIAS(pwm_relay));
     static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
@@ -43,7 +42,9 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
+    static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
     const size_t auto_system_off_count{5};
+    static struct gpio_callback phase_cb_data;
     void *self;
     struct k_work work;
 
@@ -96,9 +97,7 @@ namespace namespace_management
     {
     public:
         fan_control fan;
-        management() :
-            calc_timer(basic_timer(calc_timer_callback)),
-            second_timer(basic_timer(second_timer_callback))
+        management() : second_timer(basic_timer(second_timer_callback))
         {
             namespace_management::self = this;
             static thread_data tcb;
@@ -109,14 +108,12 @@ namespace namespace_management
                 thread_suspend::no
             );
             t = thread(tcb, management_stack(), attrs, task_management, this);
-            calc_timer.start(calc_timer_procces, calc_timer_procces);
             second_timer.start(3s, 1s);
             k_work_init(&work, calc_work);
         }
 
     private:
         bool relay_state{false};
-        basic_timer<void(*)(timer_base *)> calc_timer;
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -134,7 +131,8 @@ namespace namespace_management
             }
             //--------------------------
         }
-        static void calc_timer_callback(timer_base *t)
+
+        static void phase_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pin) noexcept
         {
             k_work_submit(&work);
         }
@@ -179,6 +177,7 @@ namespace namespace_management
             }
             mng->fan.fan_speed(MAX(fan_i, fan_d));
         }
+
         static void task_management(management *mng) noexcept
         {
             mutex mb_mutex;
@@ -188,6 +187,10 @@ namespace namespace_management
             gpio_pin_configure_dt(&pwm_sd2, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd3, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&pwm_sd4, GPIO_OUTPUT_ACTIVE);
+            gpio_pin_configure_dt(&phase, GPIO_INPUT);
+            gpio_pin_interrupt_configure_dt(&phase, GPIO_INT_EDGE_BOTH);
+            gpio_init_callback(&phase_cb_data, phase_isr, BIT(phase.pin));
+            gpio_add_callback(phase.port, &phase_cb_data);
 
             adc.set_channel_repeat(adc_current_a, 32);
             adc.set_channel_repeat(adc_current_b, 32);
