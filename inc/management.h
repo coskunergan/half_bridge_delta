@@ -44,9 +44,15 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
     const size_t auto_system_off_count{5};
+    const uint32_t rms_sample_num{8};
+    const uint32_t rms_freq_sample_num{8};
+    const uint32_t rms_curr_sample_num{256};
+    uint16_t zero_cross_count{0};
+    bool relay_state{false};
     static struct gpio_callback phase_cb_data;
-    void *self;
+    struct k_work work_second;
     struct k_work work;
+    void *self;
 
     typedef enum
     {
@@ -60,6 +66,7 @@ namespace namespace_management
         adc_current_d,
         adc_ntc_diode,
         adc_ntc_igbt,
+        adc_input_volt,
         number_of_adc_ch,
     } adc_t;
 
@@ -90,8 +97,11 @@ namespace namespace_management
     uint32_t rms_ntc_igbt_val;
     uint32_t rms_ntc_igbt_sum;
 
-    const uint32_t rms_sample_num{8};
-    const uint32_t rms_curr_sample_num{256};
+    uint32_t rms_frequency_sum;
+    uint32_t rms_frequency_val;
+
+    uint32_t rms_input_volt_sum;
+    uint32_t rms_input_volt_val;
 
     class management
     {
@@ -110,26 +120,14 @@ namespace namespace_management
             t = thread(tcb, management_stack(), attrs, task_management, this);
             second_timer.start(3s, 1s);
             k_work_init(&work, calc_work);
+            k_work_init(&work_second, second_work);
         }
 
     private:
-        bool relay_state{false};
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
-            management *mng = (management *)namespace_management::self;
-            //----- relay control ------
-            static uint32_t off_count = 0;
-            if(mng->fan.get_fan_speed() | modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
-            {
-                off_count = 0;
-                mng->relay_state = true;
-            }
-            else if(++off_count > auto_system_off_count)
-            {
-                mng->relay_state = false;
-            }
-            //--------------------------
+            k_work_submit(&work_second);
         }
 
         static void phase_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pin) noexcept
@@ -137,9 +135,34 @@ namespace namespace_management
             k_work_submit(&work);
         }
 
+        static void second_work(struct k_work *work)
+        {
+            management *mng = (management *)namespace_management::self;
+            //----- relay control ------
+            static uint32_t off_count = 0;
+            if(mng->fan.get_fan_speed() | modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
+            {
+                off_count = 0;
+                relay_state = true;
+            }
+            else if(++off_count > auto_system_off_count)
+            {
+                relay_state = false;
+            }
+            //------ freq control ------
+            rms_frequency_sum -= rms_frequency_sum / rms_freq_sample_num;
+            uint16_t frequency = zero_cross_count / 2;
+            rms_frequency_sum += frequency * frequency;
+            rms_frequency_val = (rms_frequency_val == 0) ? 1 : rms_frequency_val;
+            rms_frequency_val = (rms_frequency_val + ((rms_frequency_sum / rms_freq_sample_num) / rms_frequency_val)) / 2;
+            zero_cross_count = 0;
+            //--------------------------
+        }
+
         static void calc_work(struct k_work *work)
         {
             management *mng = (management *)namespace_management::self;
+            ++zero_cross_count;
             rms_plate_ntc_a_val = (rms_plate_ntc_a_val == 0) ? 1 : rms_plate_ntc_a_val;
             rms_plate_ntc_a_val = (rms_plate_ntc_a_val + ((rms_plate_ntc_a_sum / rms_sample_num) / rms_plate_ntc_a_val)) / 2;
             rms_plate_ntc_b_val = (rms_plate_ntc_b_val == 0) ? 1 : rms_plate_ntc_b_val;
@@ -162,6 +185,9 @@ namespace namespace_management
             rms_ntc_diode_val = (rms_ntc_diode_val + ((rms_ntc_diode_sum / rms_sample_num) / rms_ntc_diode_val)) / 2;
             rms_ntc_igbt_val = (rms_ntc_igbt_val == 0) ? 1 : rms_ntc_igbt_val;
             rms_ntc_igbt_val = (rms_ntc_igbt_val + ((rms_ntc_igbt_sum / rms_sample_num) / rms_ntc_igbt_val)) / 2;
+
+            rms_input_volt_val = (rms_input_volt_val == 0) ? 1 : rms_input_volt_val;
+            rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_sample_num) / rms_input_volt_val)) / 2;            
 
             uint8_t fan_i = 0;
             uint8_t fan_d = 0;
@@ -245,6 +271,10 @@ namespace namespace_management
                         rms_ntc_igbt_sum -= rms_ntc_igbt_sum / rms_sample_num;
                         rms_ntc_igbt_sum += (val * val);
                         break;
+                    case adc_input_volt:
+                        rms_input_volt_sum -= rms_input_volt_sum / rms_sample_num;
+                        rms_input_volt_sum += (val * val);
+                        break;                        
                     default:
                         break;
                 }
@@ -268,6 +298,9 @@ namespace namespace_management
                 modbus_regs.igbt_temp_a = rms_ntc_diode_val;
                 modbus_regs.igbt_temp_b = rms_ntc_igbt_val;
 
+                modbus_regs.input_volt = (rms_input_volt_val * 100) / 586;
+                modbus_regs.input_freq = rms_frequency_val;
+
                 *(uint16_t *)&modbus_regs.info_flags_a &= 0xFFF0;
                 *(uint16_t *)&modbus_regs.info_flags_b &= 0xFFF0;
                 *(uint16_t *)&modbus_regs.info_flags_c &= 0xFFF0;
@@ -289,7 +322,7 @@ namespace namespace_management
                 gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
                 gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
 
-                pwm_set_pulse_dt(&pwm_relay, ((mng->relay_state) ? pwm_relay.period / 2 : 0));
+                pwm_set_pulse_dt(&pwm_relay, ((relay_state) ? pwm_relay.period / 2 : 0));
 
                 pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / ((modbus_regs.set_power_a) ? modbus_regs.set_power_a : 1)));
                 pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / ((modbus_regs.set_power_b) ? modbus_regs.set_power_b : 1)));

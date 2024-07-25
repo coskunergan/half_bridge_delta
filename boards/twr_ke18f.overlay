@@ -59,8 +59,8 @@
 	};
 	zephyr,user {
 		/* adjust channel number according to pinmux in board.dts */
-		io-channels = <&adc0 5>, <&adc0 11>, <&adc0 13>, <&adc0 15>, <&adc0 2>, <&adc0 3>, <&adc2 1>, <&adc2 0>, <&adc2 2>, <&adc2 14>;
-		io-channel-names = "Plate NTC ChA", "Plate NTC ChB", "Plate NTC ChC", "Plate NTC ChD", "Current A", "Current B", "Current C", "Current D", "NTC Diode", "NTC igbt";
+		io-channels = <&adc0 5>, <&adc0 11>, <&adc0 13>, <&adc0 15>, <&adc0 2>, <&adc0 3>, <&adc2 1>, <&adc2 0>, <&adc2 2>, <&adc2 14>, <&adc1 10>;
+		io-channel-names = "Plate NTC ChA", "Plate NTC ChB", "Plate NTC ChC", "Plate NTC ChD", "Current A", "Current B", "Current C", "Current D", "NTC Diode", "NTC igbt", "input volt";
 	};
 
 	pwmpins {
@@ -146,6 +146,19 @@
 		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
 		zephyr,resolution = <12>;
 	};	
+};
+
+&adc1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@10 {
+		reg = <10>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
 };
 
 &adc2 {
