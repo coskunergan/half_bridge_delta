@@ -253,6 +253,11 @@ namespace namespace_management
             output_power = CONVERT_POWER(rms_input_volt_val, rms_current_d_val);
             //duty_ch4 = (uint16_t)pi_pwm.update(available_power, output_power);
 
+            duty_ch1 = modbus_regs.set_power_a;
+            duty_ch2 = modbus_regs.set_power_b;
+            duty_ch3 = modbus_regs.set_power_c;
+            duty_ch4 = modbus_regs.set_power_d;
+
             period_ch1 = modbus_regs.resonant_a;
             period_ch2 = modbus_regs.resonant_b;
             period_ch3 = modbus_regs.resonant_c;
@@ -348,6 +353,7 @@ namespace namespace_management
             pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / 32);
             pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / 32);
             pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / 32);
+            pwm_set_pulse_dt(&pwm_relay, 0);
 
             while(1)
             {
