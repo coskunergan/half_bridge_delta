@@ -12,6 +12,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/pwm.h>
+#include <fsl_ftm.h>
 
 #include <zpp.hpp>
 #include <zpp/timer.hpp>
@@ -24,6 +25,14 @@
 #include "modbus_drv.h"
 #include "fan_control.h"
 #include "adc_io.h"
+
+#define CONVERT_POWER(u,i)    ((u * i) / 2190)
+#define CONVERT_VOLTAGE(u)    ((u * 100) / 586)
+
+struct mcux_ftm_config
+{
+    FTM_Type *base;
+};
 
 namespace namespace_management
 {
@@ -43,6 +52,20 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
+    const struct mcux_ftm_config *config_ch1 = (struct mcux_ftm_config *)pwm_ch1.dev->config;
+    const struct mcux_ftm_config *config_ch2 = (struct mcux_ftm_config *)pwm_ch2.dev->config;
+    const struct mcux_ftm_config *config_ch3 = (struct mcux_ftm_config *)pwm_ch3.dev->config;
+    const struct mcux_ftm_config *config_ch4 = (struct mcux_ftm_config *)pwm_ch4.dev->config;
+    const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_ch2.dev->config;
+    uint16_t &duty_ch1 = (uint16_t &)config_ch1->base->CONTROLS[1].CnV;
+    uint16_t &duty_ch2 = (uint16_t &)config_ch2->base->CONTROLS[0].CnV;
+    uint16_t &duty_ch3 = (uint16_t &)config_ch3->base->CONTROLS[6].CnV;
+    uint16_t &duty_ch4 = (uint16_t &)config_ch4->base->CONTROLS[4].CnV;
+    uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[5].CnV;
+    uint16_t &period_ch1 = (uint16_t &)config_ch1->base->MOD;
+    uint16_t &period_ch2 = (uint16_t &)config_ch2->base->MOD;
+    uint16_t &period_ch3 = (uint16_t &)config_ch3->base->MOD;
+    uint16_t &period_ch4 = (uint16_t &)config_ch4->base->MOD;
     const size_t auto_system_off_count{5};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
@@ -52,7 +75,15 @@ namespace namespace_management
     static struct gpio_callback phase_cb_data;
     struct k_work work_second;
     struct k_work work;
+    uint16_t available_power;
+    uint16_t output_power;
+    uint16_t set_duty;
     void *self;
+
+    static inline void update_ch(const struct mcux_ftm_config *config)
+    {
+        config->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;
+    }
 
     typedef enum
     {
@@ -159,6 +190,16 @@ namespace namespace_management
             //--------------------------
         }
 
+        static uint16_t convert_igbt_temp_to_power(uint32_t &t)
+        {
+            return 1200;
+        }
+
+        static uint16_t convert_plate_temp_to_power(uint32_t &t)
+        {
+            return 1200;
+        }
+
         static void calc_work(struct k_work *work)
         {
             management *mng = (management *)namespace_management::self;
@@ -187,21 +228,40 @@ namespace namespace_management
             rms_ntc_igbt_val = (rms_ntc_igbt_val + ((rms_ntc_igbt_sum / rms_sample_num) / rms_ntc_igbt_val)) / 2;
 
             rms_input_volt_val = (rms_input_volt_val == 0) ? 1 : rms_input_volt_val;
-            rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_sample_num) / rms_input_volt_val)) / 2;            
+            rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_sample_num) / rms_input_volt_val)) / 2;
 
-            uint8_t fan_i = 0;
-            uint8_t fan_d = 0;
+            uint8_t fan_igbt = 0;
+            uint8_t fan_diode = 0;
             if(rms_ntc_igbt_val > 2400)
             {
-                fan_i = (rms_ntc_igbt_val - 2400) / 100;
-                fan_i = (fan_i > 15) ? 15 : fan_i;
+                fan_igbt = (rms_ntc_igbt_val - 2400) / 100;
+                fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
             }
             if(rms_ntc_diode_val > 2400)
             {
-                fan_d = (rms_ntc_diode_val - 2400) / 100;
-                fan_d = (fan_d > 15) ? 15 : fan_d;
+                fan_diode = (rms_ntc_diode_val - 2400) / 100;
+                fan_diode = (fan_diode > 15) ? 15 : fan_diode;
             }
-            mng->fan.fan_speed(MAX(fan_i, fan_d));
+            mng->fan.fan_speed(MAX(fan_igbt, fan_diode));
+
+            //--------------
+            available_power =  modbus_regs.set_power_d;
+            uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
+            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+            uint16_t avb_power_plate = convert_plate_temp_to_power(rms_plate_ntc_d_val);
+            available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+            output_power = CONVERT_POWER(rms_input_volt_val, rms_current_d_val);
+            //duty_ch4 = (uint16_t)pi_pwm.update(available_power, output_power);
+
+            period_ch1 = modbus_regs.resonant_a;
+            period_ch2 = modbus_regs.resonant_b;
+            period_ch3 = modbus_regs.resonant_c;
+            period_ch4 = modbus_regs.resonant_d;
+            update_ch(config_ch1);
+            update_ch(config_ch2);
+            update_ch(config_ch3);
+            update_ch(config_ch4);
+            //--------------
         }
 
         static void task_management(management *mng) noexcept
@@ -274,11 +334,20 @@ namespace namespace_management
                     case adc_input_volt:
                         rms_input_volt_sum -= rms_input_volt_sum / rms_sample_num;
                         rms_input_volt_sum += (val * val);
-                        break;                        
+                        break;
                     default:
                         break;
                 }
             });
+
+            modbus_regs.resonant_a = 2500;
+            modbus_regs.resonant_b = 2500;
+            modbus_regs.resonant_c = 2500;
+            modbus_regs.resonant_d = 2500;
+            pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / 32);
+            pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / 32);
+            pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / 32);
+            pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / 32);
 
             while(1)
             {
@@ -298,7 +367,7 @@ namespace namespace_management
                 modbus_regs.igbt_temp_a = rms_ntc_diode_val;
                 modbus_regs.igbt_temp_b = rms_ntc_igbt_val;
 
-                modbus_regs.input_volt = (rms_input_volt_val * 100) / 586;
+                modbus_regs.input_volt = CONVERT_VOLTAGE(rms_input_volt_val);
                 modbus_regs.input_freq = rms_frequency_val;
 
                 *(uint16_t *)&modbus_regs.info_flags_a &= 0xFFF0;
@@ -317,20 +386,33 @@ namespace namespace_management
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
+
                 gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
                 gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
                 gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
                 gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
 
-                pwm_set_pulse_dt(&pwm_relay, ((relay_state) ? pwm_relay.period / 2 : 0));
-
-                pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / (2000 / ((modbus_regs.set_power_a) ? modbus_regs.set_power_a : 1)));
-                pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / (2000 / ((modbus_regs.set_power_b) ? modbus_regs.set_power_b : 1)));
-                pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / (2000 / ((modbus_regs.set_power_c) ? modbus_regs.set_power_c : 1)));
-                pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / (2000 / ((modbus_regs.set_power_d) ? modbus_regs.set_power_d : 1)));
+                if(relay_state)
+                {
+                    duty_relay = modbus_regs.resonant_b / 2;
+                }
+                else
+                {
+                    duty_relay = 0;
+                }
+                
+                period_ch1 = modbus_regs.resonant_a;// TEST
+                period_ch2 = modbus_regs.resonant_b;// TEST
+                period_ch3 = modbus_regs.resonant_c;// TEST
+                period_ch4 = modbus_regs.resonant_d;// TEST
+                update_ch(config_ch1);//TEST
+                update_ch(config_ch2);//TEST
+                update_ch(config_ch3);//TEST
+                update_ch(config_ch4);//TEST
             }
         }
     };
     management managements;
 }
+
 

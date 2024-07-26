@@ -95,6 +95,7 @@
 	#pwm-cells = <3>;
 	pinctrl-0 = <&ftm0_pins>;
 	pinctrl-names = "default";
+	prescaler = <1>;
 };
 
 &ftm1 {
@@ -103,6 +104,7 @@
 	#pwm-cells = <3>;
 	pinctrl-0 = <&ftm1_pins>;
 	pinctrl-names = "default";
+	prescaler = <1>;
 };
 
 &ftm2 {
@@ -111,6 +113,7 @@
 	#pwm-cells = <3>;
 	pinctrl-0 = <&ftm2_pins>;
 	pinctrl-names = "default";
+	prescaler = <1>;
 };
 
 &ftm3 {
@@ -119,6 +122,7 @@
 	#pwm-cells = <3>;
 	pinctrl-0 = <&ftm3_pins>;
 	pinctrl-names = "default";
+	prescaler = <1>;
 };
 
 

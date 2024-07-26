@@ -123,11 +123,11 @@ namespace device_modbus_drv
 
     static int holding_reg_wr(uint16_t addr, uint16_t reg)
     {
-        if(addr > 24 || addr < 20)
-        {
-            return -ENOTSUP;
-        }
-        else
+        // if(addr > 24 || addr < 20)
+        // {
+        //     return -ENOTSUP;
+        // }
+        // else
         {
             (void)modbus_write_cv.notify_all();
         }
