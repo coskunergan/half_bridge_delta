@@ -25,8 +25,9 @@
 #include "modbus_drv.h"
 #include "fan_control.h"
 #include "adc_io.h"
+#include "pi_controller.h"
 
-#define CONVERT_POWER(u,i)    ((u * i) / 2190)
+#define CONVERT_POWER(u,i)    ((u * i) / 330)
 #define CONVERT_VOLTAGE(u)    ((u * 100) / 586)
 
 struct mcux_ftm_config
@@ -78,6 +79,12 @@ namespace namespace_management
     uint16_t available_power;
     uint16_t output_power;
     uint16_t set_duty;
+    const int set_pwm_min{40};
+    const int set_pwm_max{400/*1250*/};
+    pi_controller pi_pwm_ch1{16, 128, set_pwm_min, set_pwm_max};
+    pi_controller pi_pwm_ch2{16, 128, set_pwm_min, set_pwm_max};
+    pi_controller pi_pwm_ch3{16, 128, set_pwm_min, set_pwm_max};
+    pi_controller pi_pwm_ch4{16, 128, set_pwm_min, set_pwm_max};
     void *self;
 
     static inline void update_ch(const struct mcux_ftm_config *config)
@@ -148,6 +155,10 @@ namespace namespace_management
                 thread_inherit_perms::no,
                 thread_suspend::no
             );
+            pi_pwm_ch1.clear();
+            pi_pwm_ch2.clear();
+            pi_pwm_ch3.clear();
+            pi_pwm_ch4.clear();
             t = thread(tcb, management_stack(), attrs, task_management, this);
             second_timer.start(3s, 1s);
             k_work_init(&work, calc_work);
@@ -245,23 +256,41 @@ namespace namespace_management
             mng->fan.fan_speed(MAX(fan_igbt, fan_diode));
 
             //--------------
-            available_power =  modbus_regs.set_power_d;
             uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
-            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
             uint16_t avb_power_plate = convert_plate_temp_to_power(rms_plate_ntc_d_val);
+
+            available_power =  modbus_regs.set_power_a;
+            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+            available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+            output_power = CONVERT_POWER(rms_input_volt_val, rms_current_a_val);
+            modbus_regs.get_power_a = output_power;
+            duty_ch1 = (uint16_t)pi_pwm_ch1.update(available_power, output_power);
+
+            available_power =  modbus_regs.set_power_b;
+            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+            available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+            output_power = CONVERT_POWER(rms_input_volt_val, rms_current_b_val);
+            modbus_regs.get_power_b = output_power;
+            duty_ch2 = (uint16_t)pi_pwm_ch2.update(available_power, output_power);
+
+            available_power =  modbus_regs.set_power_c;
+            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+            available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+            output_power = CONVERT_POWER(rms_input_volt_val, rms_current_c_val);
+            modbus_regs.get_power_c = output_power;
+            duty_ch3 = (uint16_t)pi_pwm_ch3.update(available_power, output_power);
+
+            available_power =  modbus_regs.set_power_d;
+            available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
             available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
             output_power = CONVERT_POWER(rms_input_volt_val, rms_current_d_val);
-            //duty_ch4 = (uint16_t)pi_pwm.update(available_power, output_power);
+            modbus_regs.get_power_d = output_power;
+            duty_ch4 = (uint16_t)pi_pwm_ch4.update(available_power, output_power);
 
-            duty_ch1 = modbus_regs.set_power_a;
-            duty_ch2 = modbus_regs.set_power_b;
-            duty_ch3 = modbus_regs.set_power_c;
-            duty_ch4 = modbus_regs.set_power_d;
-
-            period_ch1 = modbus_regs.resonant_a;
-            period_ch2 = modbus_regs.resonant_b;
-            period_ch3 = modbus_regs.resonant_c;
-            period_ch4 = modbus_regs.resonant_d;
+            period_ch1 = modbus_regs.resonant_a;// TEST
+            period_ch2 = modbus_regs.resonant_b;// TEST
+            period_ch3 = modbus_regs.resonant_c;// TEST
+            period_ch4 = modbus_regs.resonant_d;// TEST
             update_ch(config_ch1);
             update_ch(config_ch2);
             update_ch(config_ch3);
@@ -370,6 +399,11 @@ namespace namespace_management
                 modbus_regs.current_c = rms_current_c_val;
                 modbus_regs.current_d = rms_current_d_val;
 
+                modbus_regs.duty_a = duty_ch1;
+                modbus_regs.duty_b = duty_ch2;
+                modbus_regs.duty_c = duty_ch3;
+                modbus_regs.duty_d = duty_ch4;
+
                 modbus_regs.igbt_temp_a = rms_ntc_diode_val;
                 modbus_regs.igbt_temp_b = rms_ntc_igbt_val;
 
@@ -393,10 +427,42 @@ namespace namespace_management
                     modbus_regs.set_power_d = 0;
                 }
 
-                gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
-                gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
-                gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
-                gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
+                if(!modbus_regs.set_power_a)
+                {
+                    pi_pwm_ch1.clear();
+                    gpio_pin_set_dt(&pwm_sd1, true);
+                }
+                else
+                {
+                    gpio_pin_set_dt(&pwm_sd1, false);
+                }
+                if(!modbus_regs.set_power_b)
+                {
+                    pi_pwm_ch2.clear();
+                    gpio_pin_set_dt(&pwm_sd2, true);
+                }
+                else
+                {
+                    gpio_pin_set_dt(&pwm_sd2, false);
+                }
+                if(!modbus_regs.set_power_c)
+                {
+                    pi_pwm_ch3.clear();
+                    gpio_pin_set_dt(&pwm_sd3, true);
+                }
+                else
+                {
+                    gpio_pin_set_dt(&pwm_sd3, false);
+                }
+                if(!modbus_regs.set_power_d)
+                {
+                    pi_pwm_ch4.clear();
+                    gpio_pin_set_dt(&pwm_sd4, true);
+                }
+                else
+                {
+                    gpio_pin_set_dt(&pwm_sd4, false);
+                }                                
 
                 if(relay_state)
                 {
@@ -406,7 +472,7 @@ namespace namespace_management
                 {
                     duty_relay = 0;
                 }
-                
+
                 period_ch1 = modbus_regs.resonant_a;// TEST
                 period_ch2 = modbus_regs.resonant_b;// TEST
                 period_ch3 = modbus_regs.resonant_c;// TEST
@@ -415,6 +481,8 @@ namespace namespace_management
                 update_ch(config_ch2);//TEST
                 update_ch(config_ch3);//TEST
                 update_ch(config_ch4);//TEST
+
+                //k_work_submit(&work);// TEST ***
             }
         }
     };
