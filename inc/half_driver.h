@@ -1,0 +1,188 @@
+/*
+    Half Bridge Driver Project HEADER file
+
+    Created on: June 27, 2024
+
+    Author: Coskun ERGAN
+*/
+
+#pragma once
+#include <stdio.h>
+#include <zephyr/devicetree.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/pwm.h>
+#include <fsl_ftm.h>
+#include "pi_controller.h"
+
+#define CONVERT_POWER(u,i)    ((u * i) / 330)
+#define CONVERT_VOLTAGE(u)    ((u * 100) / 586)
+
+typedef enum
+{
+    IDLE = 0,
+    START,
+    TRIGGER
+} Dedect_t;
+
+struct mcux_ftm_config
+{
+    FTM_Type *base;
+};
+
+typedef struct
+{
+    uint32_t pan_state      : 1,
+             stable_state   : 1,
+             burn_state     : 1,
+             zero_cross     : 1,
+             ppg_limit_flag : 1,
+             ppg_max_flag   : 1;
+} System_Flags_t;
+
+typedef struct
+{
+    uint16_t fan_speed_b0       : 1,
+             fan_speed_b1       : 1,
+             fan_speed_b2       : 1,
+             fan_speed_b3       : 1,
+             plate_hot_warn     : 1,
+             plate_high_temp    : 1,
+             surge_error        : 1,
+             igbt_high_temp     : 1,
+             pan_fb_b0          : 1,
+             pan_fb_b1          : 1,
+             pan_fb_b2          : 1,
+             pan_fb_b3          : 1,
+             plate_ntc_error    : 1,
+             igbt_ntc_error     : 1,
+             low_volt_frk_error : 1,
+             high_volt_frk_error: 1;
+} Info_Flags_t;
+
+class half_driver
+{
+public:
+    half_driver(const pwm_dt_spec &s) : spec(s) {} const
+    inline uint16_t get_period()
+    {
+        return period;
+    }
+    inline void set_period(const uint16_t &v)// ??
+    {
+        period = v;
+    }
+    inline uint16_t get_duty()
+    {
+        return duty;
+    }
+    inline uint16_t get_power()
+    {
+        return output_power;
+    }
+    inline uint16_t get_freq()//Hz
+    {
+        return rms_frequency_val;
+    }
+    inline uint16_t get_voltage()
+    {
+        return voltage;
+    }
+    inline Info_Flags_t get_info_flags()
+    {
+        return info;
+    }
+    inline void set_set_power(const uint16_t &v)
+    {
+        set_power = v;
+    }
+    inline void set_current_raw(const uint16_t &v)
+    {
+        rms_current_sum -= rms_current_sum / rms_curr_sample_num;
+        rms_current_sum += (v * v);
+    }
+    inline uint16_t get_current_raw()
+    {        
+        return rms_current_val;
+    }      
+    inline void set_input_volt_raw(const uint16_t &v)
+    {
+        rms_input_volt_sum -= rms_input_volt_sum / rms_sample_num;
+        rms_input_volt_sum += (v * v);
+    }
+    inline void set_ntc_igbt_raw(const uint16_t &v)
+    {
+        rms_ntc_igbt_sum -= rms_ntc_igbt_sum / rms_sample_num;
+        rms_ntc_igbt_sum += (v * v);
+    }
+    inline uint16_t get_ntc_igbt_raw()
+    {        
+        return rms_ntc_igbt_val;
+    }    
+    inline void set_ntc_diode_raw(const uint16_t &v)
+    {
+        rms_ntc_diode_sum -= rms_ntc_diode_sum / rms_sample_num;
+        rms_ntc_diode_sum += (v * v);
+    }
+    inline uint16_t get_ntc_diode_raw()
+    {        
+        return rms_ntc_diode_val;
+    }    
+    inline void set_ntc_plate_raw(const uint16_t &v)
+    {
+        rms_ntc_plate_sum -= rms_ntc_plate_sum / rms_sample_num;
+        rms_ntc_plate_sum += (v * v);
+    }
+    inline uint16_t get_ntc_plate_raw()
+    {        
+        return rms_ntc_plate_val;
+    }    
+    void stop();
+    void zero_cross_tick();
+    void second_tick();
+private:
+    const pwm_dt_spec &spec;
+    const struct mcux_ftm_config &config
+    {
+        (struct mcux_ftm_config &)spec.dev->config
+    };
+    uint16_t convert_igbt_temp_to_power(uint32_t &);
+    uint16_t convert_plate_temp_to_power(uint32_t &);
+    void check_ntc_healt();
+    Info_Flags_t info;
+    System_Flags_t flags;
+    bool m_sensor_check_flag;
+    bool system_lock;
+    uint16_t current;
+    uint16_t voltage;
+    uint16_t frequency;
+    uint16_t output_power;
+    uint16_t set_power;
+    uint16_t available_power;
+    uint16_t &duty{(uint16_t &)config.base->CONTROLS[spec.channel].CnV};
+    uint16_t &period{(uint16_t &)config.base->MOD};
+    const int set_pwm_min{40};
+    const int set_pwm_max{400/*1250*/};
+    pi_controller pi_pwm{16, 128, set_pwm_min, set_pwm_max};
+    const uint32_t rms_sample_num{8};
+    const uint32_t rms_freq_sample_num{8};
+    const uint32_t rms_curr_sample_num{256};
+    uint32_t rms_current_sum;
+    uint32_t rms_current_val{0};
+    uint32_t rms_input_volt_sum;
+    uint32_t rms_input_volt_val{0};
+    uint32_t rms_ntc_diode_sum{2400 * 2400 * rms_sample_num};
+    uint32_t rms_ntc_diode_val{0};
+    uint32_t rms_ntc_igbt_sum{2400 * 2400 * rms_sample_num};
+    uint32_t rms_ntc_igbt_val{0};
+    uint32_t rms_ntc_plate_sum;
+    uint32_t rms_ntc_plate_val{0};
+    uint32_t rms_frequency_sum{50 * 50 * rms_freq_sample_num};
+    uint32_t rms_frequency_val{0};
+    uint16_t zero_cross_count{0};
+    uint16_t max_operation_voltage{255};
+    uint16_t min_operation_voltage{185};
+    uint16_t gap_operation_voltage{10};
+    uint16_t max_operation_frequency{45};
+    uint16_t min_operation_frequency{65};    
+};
