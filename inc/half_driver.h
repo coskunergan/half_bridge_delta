@@ -21,9 +21,9 @@
 typedef enum
 {
     IDLE = 0,
-    START,
+    BURN,
     TRIGGER
-} Dedect_t;
+} State_t;
 
 struct mcux_ftm_config
 {
@@ -156,6 +156,7 @@ private:
     void check_ntc_healt();
     Info_Flags_t info;
     System_Flags_t flags;
+    State_t state{IDLE};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;

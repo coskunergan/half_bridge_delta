@@ -17,6 +17,7 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty = 40;
     pi_pwm.clear();
+    output_power = 0;
 }
 
 /*************************************/
@@ -53,21 +54,41 @@ void half_driver::zero_cross_tick()
     *(uint8_t *)&info &= 0xF0;
     *(uint8_t *)&info |= MAX(fan_igbt, fan_diode);
 
-    if(set_power == 0)
+    switch(state)
     {
-        stop();
+        case IDLE:
+            if(set_power > 99)
+            {
+                state = BURN;
+            }
+            else if(set_power > 0)
+            {
+                state = TRIGGER;
+            }
+            break;
+        case BURN:
+            if(set_power < 100)
+            {
+                state = IDLE;
+                stop();
+            }
+            else
+            {
+                gpio_pin_set_dt(&sd_pin_spec, false);
+                uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
+                uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
+                available_power = set_power;
+                available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+                available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+                output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
+                duty = (uint16_t)pi_pwm.update(available_power, output_power);
+            }
+            break;
+        case TRIGGER:
+            state = IDLE;
+            break;
     }
-    else
-    {
-        gpio_pin_set_dt(&sd_pin_spec, false);
-        uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
-        uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
-        available_power = set_power;
-        available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
-        available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
-        output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
-        duty = (uint16_t)pi_pwm.update(available_power, output_power);
-    }
+
     voltage = CONVERT_VOLTAGE(rms_input_volt_val);
 
     config->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update

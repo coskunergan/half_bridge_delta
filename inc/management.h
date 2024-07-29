@@ -51,7 +51,7 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
-    const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_ch2.dev->config;
+    const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_relay.dev->config;
     uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[pwm_relay.channel].CnV;
     const size_t auto_system_off_count{5};
     const uint32_t rms_sample_num{8};
