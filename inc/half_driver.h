@@ -21,8 +21,8 @@
 typedef enum
 {
     IDLE = 0,
-    BURN,
-    TRIGGER
+    DEDECT,
+    BURN
 } State_t;
 
 struct mcux_ftm_config
@@ -141,7 +141,7 @@ public:
     {
         return rms_ntc_plate_val;
     }
-    void stop();
+
     void zero_cross_tick();
     void second_tick();
 private:
@@ -153,15 +153,22 @@ private:
     };
     uint16_t convert_igbt_temp_to_power(uint32_t &);
     uint16_t convert_plate_temp_to_power(uint32_t &);
-    void check_ntc_healt();
+    void stop();
+    bool burn();
+    bool pulse();
     Info_Flags_t info;
     System_Flags_t flags;
     State_t state{IDLE};
+    bool dedect_pan{false};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
     uint16_t output_power;
     uint16_t set_power;
+    uint16_t active_power;
+    uint16_t cutoff_limit;
+    uint16_t cutoff_limit_count;
+    uint16_t pulse_dedect_count;
     uint16_t available_power;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
@@ -171,6 +178,8 @@ private:
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_curr_sample_num{256};
+    const uint16_t pulse_dedect_num{100}; // ~1sec
+    const uint16_t cutoff_limit_num{100}; // ~1sec
     uint32_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;

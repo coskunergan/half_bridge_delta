@@ -17,7 +17,50 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty = 40;
     pi_pwm.clear();
+    active_power = 0;
     output_power = 0;
+    available_power = 0;
+    cutoff_limit_count = 0;
+    dedect_pan = false;
+    state = IDLE;
+}
+
+/*************************************/
+
+bool half_driver::burn()
+{
+    gpio_pin_set_dt(&sd_pin_spec, false);
+    available_power = active_power;
+    uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
+    uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
+    available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
+    available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+    output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
+    duty = (uint16_t)pi_pwm.update(available_power, output_power);
+
+    cutoff_limit = 40 + (available_power / 4);
+    if(duty < cutoff_limit)
+    {
+        if(++cutoff_limit_count > cutoff_limit_num)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        cutoff_limit_count = 0;
+    }
+    return true;
+}
+
+/*************************************/
+
+bool half_driver::pulse()
+{
+    //gpio_pin_set_dt(&sd_pin_spec, false);
+    //output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
+    //duty = (uint16_t)pi_pwm.update(100, output_power);
+    return true;
 }
 
 /*************************************/
@@ -57,35 +100,44 @@ void half_driver::zero_cross_tick()
     switch(state)
     {
         case IDLE:
-            if(set_power > 99)
+            if(set_power > 0)
             {
-                state = BURN;
+                state = DEDECT;
+                pulse_dedect_count = 0;
             }
-            else if(set_power > 0)
+            break;
+        case DEDECT:
+            if(set_power == 0)
             {
-                state = TRIGGER;
+                state = IDLE;
+            }
+            else if(++pulse_dedect_count > pulse_dedect_num)
+            {
+                pulse_dedect_count = 0;
+                *(uint16_t *)&info &= 0xF0FF;
+                if(pulse())
+                {
+                    *(uint16_t *)&info |= 0x0F00;
+                    if(set_power > 99)
+                    {
+                        state = BURN;
+                    }
+                }
             }
             break;
         case BURN:
-            if(set_power < 100)
+            if(set_power > 99)
             {
-                state = IDLE;
-                stop();
+                active_power = set_power;
+                if(!burn())
+                {                
+                    stop();
+                }
             }
             else
             {
-                gpio_pin_set_dt(&sd_pin_spec, false);
-                uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
-                uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
-                available_power = set_power;
-                available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
-                available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
-                output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
-                duty = (uint16_t)pi_pwm.update(available_power, output_power);
+                stop();
             }
-            break;
-        case TRIGGER:
-            state = IDLE;
             break;
     }
 
