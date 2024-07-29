@@ -63,7 +63,11 @@ typedef struct
 class half_driver
 {
 public:
-    half_driver(const pwm_dt_spec &s) : spec(s) {} const
+    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd) : pwm_spec(pwm), sd_pin_spec(sd)
+    {
+        gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
+        pwm_set_pulse_dt(&pwm_spec, pwm_spec.period / 32);
+    }
     inline uint16_t get_period()
     {
         return period;
@@ -96,15 +100,15 @@ public:
     {
         set_power = v;
     }
-    inline void set_current_raw(const uint16_t &v)
+    inline void set_current_raw(const int16_t &v)
     {
         rms_current_sum -= rms_current_sum / rms_curr_sample_num;
         rms_current_sum += (v * v);
     }
     inline uint16_t get_current_raw()
-    {        
+    {
         return rms_current_val;
-    }      
+    }
     inline void set_input_volt_raw(const uint16_t &v)
     {
         rms_input_volt_sum -= rms_input_volt_sum / rms_sample_num;
@@ -116,58 +120,57 @@ public:
         rms_ntc_igbt_sum += (v * v);
     }
     inline uint16_t get_ntc_igbt_raw()
-    {        
+    {
         return rms_ntc_igbt_val;
-    }    
+    }
     inline void set_ntc_diode_raw(const uint16_t &v)
     {
         rms_ntc_diode_sum -= rms_ntc_diode_sum / rms_sample_num;
         rms_ntc_diode_sum += (v * v);
     }
     inline uint16_t get_ntc_diode_raw()
-    {        
+    {
         return rms_ntc_diode_val;
-    }    
+    }
     inline void set_ntc_plate_raw(const uint16_t &v)
     {
         rms_ntc_plate_sum -= rms_ntc_plate_sum / rms_sample_num;
         rms_ntc_plate_sum += (v * v);
     }
     inline uint16_t get_ntc_plate_raw()
-    {        
+    {
         return rms_ntc_plate_val;
-    }    
+    }
     void stop();
     void zero_cross_tick();
     void second_tick();
 private:
-    const pwm_dt_spec &spec;
-    const struct mcux_ftm_config &config
+    const struct pwm_dt_spec &pwm_spec;
+    const struct gpio_dt_spec &sd_pin_spec;
+    const struct mcux_ftm_config *config
     {
-        (struct mcux_ftm_config &)spec.dev->config
+        (struct mcux_ftm_config *)pwm_spec.dev->config
     };
     uint16_t convert_igbt_temp_to_power(uint32_t &);
     uint16_t convert_plate_temp_to_power(uint32_t &);
     void check_ntc_healt();
     Info_Flags_t info;
     System_Flags_t flags;
-    bool m_sensor_check_flag;
-    bool system_lock;
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
     uint16_t output_power;
     uint16_t set_power;
     uint16_t available_power;
-    uint16_t &duty{(uint16_t &)config.base->CONTROLS[spec.channel].CnV};
-    uint16_t &period{(uint16_t &)config.base->MOD};
+    uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
+    uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_pwm_min{40};
     const int set_pwm_max{400/*1250*/};
     pi_controller pi_pwm{16, 128, set_pwm_min, set_pwm_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_curr_sample_num{256};
-    uint32_t rms_current_sum;
+    uint32_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};
@@ -177,12 +180,12 @@ private:
     uint32_t rms_ntc_igbt_val{0};
     uint32_t rms_ntc_plate_sum;
     uint32_t rms_ntc_plate_val{0};
-    uint32_t rms_frequency_sum{50 * 50 * rms_freq_sample_num};
-    uint32_t rms_frequency_val{0};
+    uint32_t rms_frequency_sum{0};
+    uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
     uint16_t max_operation_voltage{255};
     uint16_t min_operation_voltage{185};
     uint16_t gap_operation_voltage{10};
     uint16_t max_operation_frequency{45};
-    uint16_t min_operation_frequency{65};    
+    uint16_t min_operation_frequency{65};
 };

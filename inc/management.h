@@ -13,6 +13,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/pwm.h>
 #include <fsl_ftm.h>
+#include <zephyr/drivers/watchdog.h>
 
 #include <zpp.hpp>
 #include <zpp/timer.hpp>
@@ -26,6 +27,11 @@
 #include "fan_control.h"
 #include "adc_io.h"
 #include "half_driver.h"
+
+#define IWDT_ADC_NUMBER         1
+#define IWDT_ZERO_CROSS_NUMBER  2
+#define IWDT_MODBUS_NUMBER      4
+#define IWDT_CHECK_NUMBER ( IWDT_ADC_NUMBER + IWDT_ZERO_CROSS_NUMBER + IWDT_MODBUS_NUMBER )
 
 namespace namespace_management
 {
@@ -45,8 +51,8 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
-    const struct mcux_ftm_config &config_relay = (struct mcux_ftm_config &)pwm_ch2.dev->config;
-    uint16_t &duty_relay = (uint16_t &)config_relay.base->CONTROLS[pwm_ch2.channel].CnV;
+    const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_ch2.dev->config;
+    uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[pwm_relay.channel].CnV;
     const size_t auto_system_off_count{5};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
@@ -56,6 +62,9 @@ namespace namespace_management
     static struct gpio_callback phase_cb_data;
     struct k_work work_second;
     struct k_work work_zero_cross;
+    int wdt_channel_id;
+    const struct device *const wdt = DEVICE_DT_GET(DT_ALIAS(watchdog0));
+    int iwdt_count{0};
     void *self;
 
     typedef enum
@@ -83,6 +92,37 @@ namespace namespace_management
         management() : second_timer(basic_timer(second_timer_callback))
         {
             namespace_management::self = this;
+            //-------------------------------
+            if(!device_is_ready(wdt))
+            {
+                printk("%s: device not ready.\n", wdt->name);
+                return;
+            }
+            struct wdt_timeout_cfg wdt_config;
+            wdt_config.flags = WDT_FLAG_RESET_SOC;
+            wdt_config.window.min = 0U;
+            wdt_config.window.max = 6000U;
+
+            wdt_channel_id = wdt_install_timeout(wdt, &wdt_config);
+            if(wdt_channel_id == -ENOTSUP)
+            {
+                printk("Callback support rejected, continuing anyway\n");
+                wdt_config.callback = NULL;
+                wdt_channel_id = wdt_install_timeout(wdt, &wdt_config);
+                return;
+            }
+            if(wdt_channel_id < 0)
+            {
+                printk("Watchdog install error\n");
+                return;
+            }
+            int err = wdt_setup(wdt, WDT_OPT_PAUSE_HALTED_BY_DBG);
+            if(err < 0)
+            {
+                printk("Watchdog setup error\n");
+                return;
+            }
+            //-------------------------------
             static thread_data tcb;
             static thread t;
             const thread_attr attrs(
@@ -90,10 +130,6 @@ namespace namespace_management
                 thread_inherit_perms::no,
                 thread_suspend::no
             );
-            ch_a.stop();
-            ch_b.stop();
-            ch_c.stop();
-            ch_d.stop();
             t = thread(tcb, management_stack(), attrs, task_management, this);
             second_timer.start(3s, 1s);
             k_work_init(&work_zero_cross, zero_cross_work);
@@ -101,10 +137,10 @@ namespace namespace_management
         }
 
     private:
-        half_driver ch_a{pwm_ch1};
-        half_driver ch_b{pwm_ch2};
-        half_driver ch_c{pwm_ch3};
-        half_driver ch_d{pwm_ch4};
+        half_driver ch_a{pwm_ch1, pwm_sd1};
+        half_driver ch_b{pwm_ch2, pwm_sd2};
+        half_driver ch_c{pwm_ch3, pwm_sd3};
+        half_driver ch_d{pwm_ch4, pwm_sd4};
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -135,6 +171,11 @@ namespace namespace_management
             mng->ch_b.second_tick();
             mng->ch_c.second_tick();
             mng->ch_d.second_tick();
+            if(iwdt_count == IWDT_CHECK_NUMBER)
+            {
+                wdt_feed(wdt, wdt_channel_id);
+            }
+            iwdt_count = 0;
         }
 
         static void zero_cross_work(struct k_work *work)
@@ -144,6 +185,7 @@ namespace namespace_management
             mng->ch_b.zero_cross_tick();
             mng->ch_c.zero_cross_tick();
             mng->ch_d.zero_cross_tick();
+            iwdt_count |= IWDT_ZERO_CROSS_NUMBER;
         }
 
         static void task_management(management *mng) noexcept
@@ -151,10 +193,6 @@ namespace namespace_management
             mutex mb_mutex;
             unique_lock lk(mb_mutex);
 
-            gpio_pin_configure_dt(&pwm_sd1, GPIO_OUTPUT_ACTIVE);
-            gpio_pin_configure_dt(&pwm_sd2, GPIO_OUTPUT_ACTIVE);
-            gpio_pin_configure_dt(&pwm_sd3, GPIO_OUTPUT_ACTIVE);
-            gpio_pin_configure_dt(&pwm_sd4, GPIO_OUTPUT_ACTIVE);
             gpio_pin_configure_dt(&phase, GPIO_INPUT);
             gpio_pin_interrupt_configure_dt(&phase, GPIO_INT_EDGE_BOTH);
             gpio_init_callback(&phase_cb_data, phase_isr, BIT(phase.pin));
@@ -166,7 +204,7 @@ namespace namespace_management
             adc.set_channel_repeat(adc_current_d, 32);
 
             adc.readAsyncISR(0us, [&](size_t idx, int16_t val)
-            {
+            {                
                 switch((adc_t)idx)
                 {
                     case adc_plate_ntc_ch_a:
@@ -210,6 +248,7 @@ namespace namespace_management
                         mng->ch_b.set_input_volt_raw(val);
                         mng->ch_c.set_input_volt_raw(val);
                         mng->ch_d.set_input_volt_raw(val);
+                        iwdt_count |= IWDT_ADC_NUMBER;
                         break;
                     default:
                         break;
@@ -220,10 +259,6 @@ namespace namespace_management
             modbus_regs.resonant_b = 2500;
             modbus_regs.resonant_c = 2500;
             modbus_regs.resonant_d = 2500;
-            pwm_set_pulse_dt(&pwm_ch1, pwm_ch1.period / 32);
-            pwm_set_pulse_dt(&pwm_ch2, pwm_ch2.period / 32);
-            pwm_set_pulse_dt(&pwm_ch3, pwm_ch3.period / 32);
-            pwm_set_pulse_dt(&pwm_ch4, pwm_ch4.period / 32);
             pwm_set_pulse_dt(&pwm_relay, 0);
 
             while(1)
@@ -240,10 +275,15 @@ namespace namespace_management
                 modbus_regs.current_c = mng->ch_c.get_current_raw();
                 modbus_regs.current_d = mng->ch_d.get_current_raw();
 
+                modbus_regs.get_power_a = mng->ch_a.get_power();
+                modbus_regs.get_power_b = mng->ch_b.get_power();
+                modbus_regs.get_power_c = mng->ch_c.get_power();
+                modbus_regs.get_power_d = mng->ch_d.get_power();                
+
                 modbus_regs.duty_a = mng->ch_a.get_duty();
                 modbus_regs.duty_b = mng->ch_b.get_duty();
                 modbus_regs.duty_c = mng->ch_c.get_duty();
-                modbus_regs.duty_b = mng->ch_d.get_duty();
+                modbus_regs.duty_d = mng->ch_d.get_duty();
 
                 modbus_regs.igbt_temp_a = mng->ch_a.get_ntc_diode_raw();
                 modbus_regs.igbt_temp_b = mng->ch_a.get_ntc_igbt_raw();;
@@ -256,10 +296,10 @@ namespace namespace_management
                 *(Info_Flags_t *)&modbus_regs.info_flags_c = mng->ch_c.get_info_flags();
                 *(Info_Flags_t *)&modbus_regs.info_flags_d = mng->ch_d.get_info_flags();
 
-                uint8_t fan_speed = *(uint8_t*)&modbus_regs.info_flags_a & 0xF;                                                                                                        
-                fan_speed = MAX(fan_speed,*(uint8_t*)&modbus_regs.info_flags_b & 0xF);
-                fan_speed = MAX(fan_speed,*(uint8_t*)&modbus_regs.info_flags_c & 0xF);
-                fan_speed = MAX(fan_speed,*(uint8_t*)&modbus_regs.info_flags_d & 0xF);
+                uint8_t fan_speed = *(uint8_t *)&modbus_regs.info_flags_a & 0xF;
+                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_b & 0xF);
+                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_c & 0xF);
+                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_d & 0xF);
                 mng->fan.fan_speed(fan_speed);
 
                 if(mng->fan.get_fan_error())
@@ -269,11 +309,6 @@ namespace namespace_management
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
-
-                gpio_pin_set_dt(&pwm_sd1, !modbus_regs.set_power_a);
-                gpio_pin_set_dt(&pwm_sd2, !modbus_regs.set_power_b);
-                gpio_pin_set_dt(&pwm_sd3, !modbus_regs.set_power_c);
-                gpio_pin_set_dt(&pwm_sd4, !modbus_regs.set_power_d);
 
                 if(relay_state)
                 {
@@ -294,7 +329,9 @@ namespace namespace_management
                 mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
                 mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
 
-                //k_work_submit(&work);// TEST ***
+                //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
+
+                iwdt_count |= IWDT_MODBUS_NUMBER;
             }
         }
     };

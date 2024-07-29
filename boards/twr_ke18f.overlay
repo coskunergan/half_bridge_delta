@@ -16,6 +16,7 @@
 		pwm-sd2 = &pwmsd2;		
 		pwm-sd3 = &pwmsd3;		
 		pwm-sd4 = &pwmsd4;
+		watchdog0 = &wdog;
 	};	
 
 	leds {
@@ -195,4 +196,6 @@
 	};		
 };
 
-
+&wdog {
+	status = "okay";
+};
