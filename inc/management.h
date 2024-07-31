@@ -157,7 +157,7 @@ namespace namespace_management
             management *mng = (management *)namespace_management::self;
             //----- relay control ------
             static uint32_t off_count = 0;
-            if(mng->fan.get_fan_speed() | modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
+            if(modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
             {
                 off_count = 0;
                 relay_state = true;
@@ -204,7 +204,7 @@ namespace namespace_management
             adc.set_channel_repeat(adc_current_d, 32);
 
             adc.readAsyncISR(0us, [&](size_t idx, int16_t val)
-            {                
+            {
                 switch((adc_t)idx)
                 {
                     case adc_plate_ntc_ch_a:
@@ -255,10 +255,10 @@ namespace namespace_management
                 }
             });
 
-            modbus_regs.resonant_a = 2500;
-            modbus_regs.resonant_b = 2500;
-            modbus_regs.resonant_c = 2500;
-            modbus_regs.resonant_d = 2500;
+            modbus_regs.resonant_a = 2760;
+            modbus_regs.resonant_b = 2760;
+            modbus_regs.resonant_c = 2760;
+            modbus_regs.resonant_d = 2760;
             pwm_set_pulse_dt(&pwm_relay, 0);
 
             while(1)
@@ -278,7 +278,7 @@ namespace namespace_management
                 modbus_regs.get_power_a = mng->ch_a.get_power();
                 modbus_regs.get_power_b = mng->ch_b.get_power();
                 modbus_regs.get_power_c = mng->ch_c.get_power();
-                modbus_regs.get_power_d = mng->ch_d.get_power();                
+                modbus_regs.get_power_d = mng->ch_d.get_power();
 
                 modbus_regs.duty_a = mng->ch_a.get_duty();
                 modbus_regs.duty_b = mng->ch_b.get_duty();
@@ -328,6 +328,13 @@ namespace namespace_management
                 mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
                 mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
                 mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
+
+                if(modbus_regs.set_power_e == 12345)
+                {
+                    ++modbus_regs.resonant_d;
+                }
+
+                modbus_regs.igbt_temp_c =  mng->ch_d.cutoff_limit;
 
                 //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
 

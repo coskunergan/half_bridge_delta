@@ -23,7 +23,7 @@ namespace device_modbus_drv
     using namespace std::chrono;
     using namespace device_modbus_slave;
     ZPP_THREAD_STACK_DEFINE(drv_modbus_stack, 1024);
-    const uint16_t drv_slave_id{1};
+    const uint16_t drv_slave_id{2};
     const size_t drv_modbus_try_count{5};// ~5sn
     const milliseconds modbus_stream_check_delay{3s};
     static condition_variable modbus_read_cv;
@@ -152,7 +152,7 @@ namespace device_modbus_drv
         //.rx_timeout = 500000, // 500mSn
         .server = {
             .user_cb = &mbs_cbs,
-            .unit_id = 1,
+            .unit_id = drv_slave_id,
         },
         .serial = {
             .baud = 9600,

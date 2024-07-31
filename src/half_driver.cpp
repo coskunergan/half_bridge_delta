@@ -23,6 +23,7 @@ void half_driver::stop()
     cutoff_limit_count = 0;
     dedect_pan = false;
     state = IDLE;
+    *(uint16_t *)&info &= 0xF0FF;
 }
 
 /*************************************/
@@ -35,21 +36,22 @@ bool half_driver::burn()
     uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
-    output_power = CONVERT_POWER(rms_input_volt_val, rms_current_val);
+    uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);
+    output_power = temp / 103;
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    cutoff_limit = 40 + (available_power / 4);
-    if(duty < cutoff_limit)
-    {
-        if(++cutoff_limit_count > cutoff_limit_num)
-        {
-            return false;
-        }
-    }
-    else
-    {
-        cutoff_limit_count = 0;
-    }
+    // cutoff_limit = 20 + (available_power / 8);
+    // if(duty < cutoff_limit)
+    // {
+    //     if(++cutoff_limit_count > cutoff_limit_num)
+    //     {
+    //         return false;
+    //     }
+    // }
+    // else
+    // {
+    //     cutoff_limit_count = 0;
+    // }
     return true;
 }
 
@@ -69,9 +71,12 @@ void half_driver::zero_cross_tick()
 {
     rms_current_val = (rms_current_val == 0) ? 1 : rms_current_val;
     rms_current_val = (rms_current_val + ((rms_current_sum / rms_curr_sample_num) / rms_current_val)) / 2;
+    //rms_current_val = sqrtf(rms_current_sum / rms_current_count);
+    //rms_current_sum = 0;
+    //rms_current_count = 0;
 
     rms_input_volt_val = (rms_input_volt_val == 0) ? 1 : rms_input_volt_val;
-    rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_sample_num) / rms_input_volt_val)) / 2;
+    rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_input_volt_sample_num) / rms_input_volt_val)) / 2;
 
     rms_ntc_igbt_val = (rms_ntc_igbt_val == 0) ? 1 : rms_ntc_igbt_val;
     rms_ntc_igbt_val = (rms_ntc_igbt_val + ((rms_ntc_igbt_sum / rms_sample_num) / rms_ntc_igbt_val)) / 2;
@@ -130,7 +135,7 @@ void half_driver::zero_cross_tick()
             {
                 active_power = set_power;
                 if(!burn())
-                {                
+                {
                     stop();
                 }
             }

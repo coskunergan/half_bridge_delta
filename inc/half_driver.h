@@ -14,9 +14,10 @@
 #include <zephyr/drivers/pwm.h>
 #include <fsl_ftm.h>
 #include "pi_controller.h"
+#include "math.h"
 
-#define CONVERT_POWER(u,i)    ((u * i) / 330)
-#define CONVERT_VOLTAGE(u)    ((u * 100) / 586)
+//#define CONVERT_POWER(u,i)    ((i * 100) / 80)
+#define CONVERT_VOLTAGE(u)    ((u * 100) / 428)
 
 typedef enum
 {
@@ -104,6 +105,7 @@ public:
     {
         rms_current_sum -= rms_current_sum / rms_curr_sample_num;
         rms_current_sum += (v * v);
+        //++rms_current_count;
     }
     inline uint16_t get_current_raw()
     {
@@ -111,7 +113,7 @@ public:
     }
     inline void set_input_volt_raw(const uint16_t &v)
     {
-        rms_input_volt_sum -= rms_input_volt_sum / rms_sample_num;
+        rms_input_volt_sum -= rms_input_volt_sum / rms_input_volt_sample_num;
         rms_input_volt_sum += (v * v);
     }
     inline void set_ntc_igbt_raw(const uint16_t &v)
@@ -144,6 +146,7 @@ public:
 
     void zero_cross_tick();
     void second_tick();
+    uint16_t cutoff_limit;
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -166,21 +169,23 @@ private:
     uint16_t output_power;
     uint16_t set_power;
     uint16_t active_power;
-    uint16_t cutoff_limit;
+    
     uint16_t cutoff_limit_count;
     uint16_t pulse_dedect_count;
     uint16_t available_power;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_pwm_min{40};
-    const int set_pwm_max{400/*1250*/};
+    const int set_pwm_max{450};
     pi_controller pi_pwm{16, 128, set_pwm_min, set_pwm_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
+    const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{256};
     const uint16_t pulse_dedect_num{100}; // ~1sec
     const uint16_t cutoff_limit_num{100}; // ~1sec
     uint32_t rms_current_sum{0};
+    uint32_t rms_current_count{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};
