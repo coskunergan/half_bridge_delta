@@ -99,7 +99,14 @@ public:
     }
     inline void set_set_power(const uint16_t &v)
     {
-        set_power = v;
+        if(v > max_set_power)
+        {
+            set_power = max_set_power;
+        }
+        else
+        {
+            set_power = v;
+        }
     }
     inline void set_current_raw(const int16_t &v)
     {
@@ -169,7 +176,7 @@ private:
     uint16_t output_power;
     uint16_t set_power;
     uint16_t active_power;
-    
+
     uint16_t cutoff_limit_count;
     uint16_t pulse_dedect_count;
     uint16_t available_power;
@@ -203,4 +210,5 @@ private:
     uint16_t gap_operation_voltage{10};
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
+    const uint16_t max_set_power{1600};
 };

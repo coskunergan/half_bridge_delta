@@ -329,10 +329,10 @@ namespace namespace_management
                 mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
                 mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
 
-                if(modbus_regs.set_power_e == 12345)
-                {
-                    ++modbus_regs.resonant_d;
-                }
+                // if(modbus_regs.set_power_e == 12345)
+                // {
+                //     ++modbus_regs.resonant_d;
+                // }
 
                 modbus_regs.igbt_temp_c =  mng->ch_d.cutoff_limit;
 
