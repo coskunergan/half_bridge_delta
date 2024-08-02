@@ -64,7 +64,8 @@ typedef struct
 class half_driver
 {
 public:
-    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd) : pwm_spec(pwm), sd_pin_spec(sd)
+    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd, const struct pwm_dt_spec &r1, const struct pwm_dt_spec &r2) :
+        pwm_spec(pwm), sd_pin_spec(sd), releated_1_spec(r1), releated_2_spec(r2)
     {
         gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
         pwm_set_pulse_dt(&pwm_spec, pwm_spec.period / 32);
@@ -159,6 +160,16 @@ public:
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
+    const struct pwm_dt_spec &releated_1_spec;
+    const struct pwm_dt_spec &releated_2_spec;
+    const struct mcux_ftm_config *releated_config_1
+    {
+        (struct mcux_ftm_config *)releated_1_spec.dev->config
+    };
+    const struct mcux_ftm_config *releated_config_2
+    {
+        (struct mcux_ftm_config *)releated_2_spec.dev->config
+    };
     const struct mcux_ftm_config *config
     {
         (struct mcux_ftm_config *)pwm_spec.dev->config
@@ -183,6 +194,8 @@ private:
     uint16_t available_power;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
+    uint16_t &releated_1_duty{(uint16_t &)releated_config_1->base->CONTROLS[releated_1_spec.channel].CnV};
+    uint16_t &releated_2_duty{(uint16_t &)releated_config_2->base->CONTROLS[releated_2_spec.channel].CnV};
     const int set_duty_min{50};
     const int set_duty_max{450};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};

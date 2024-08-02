@@ -75,6 +75,36 @@ void half_driver::zero_cross_tick()
 {
     rms_current_val = (rms_current_val == 0) ? 1 : rms_current_val;
     rms_current_val = (rms_current_val + ((rms_current_sum / rms_curr_sample_num) / rms_current_val)) / 2;
+
+    //------- releated correnction ------
+    if(&releated_1_spec)
+    {
+        if(releated_1_duty > set_duty_min)
+        {
+            uint16_t temp = releated_1_duty / 5;
+            uint16_t temp2 = releated_1_duty / 10 - 19;            
+            temp = (temp > temp2) ? (temp - temp2) : 0;            
+            if(rms_current_val > temp)
+            {
+                rms_current_val -= temp;
+            }
+        }
+    }
+    if(&releated_2_spec)
+    {
+        if(releated_2_duty > set_duty_min)
+        {
+            uint16_t temp = releated_2_duty / 5;
+            uint16_t temp2 = releated_2_duty / 10 - 19;            
+            temp = (temp > temp2) ? (temp - temp2) : 0;            
+            if(rms_current_val > temp)
+            {
+                rms_current_val -= temp;
+            }
+        }
+    }
+    //---------------------
+
     //rms_current_val = sqrtf(rms_current_sum / rms_current_count);
     //rms_current_sum = 0;
     //rms_current_count = 0;
@@ -132,7 +162,7 @@ void half_driver::zero_cross_tick()
                 if(pulse())
                 {
                     *(uint16_t *)&info |= 0x0F00;
-                    if(set_power > 199)
+                    if(set_power > 49)
                     {
                         state = BURN;
                     }
@@ -140,7 +170,7 @@ void half_driver::zero_cross_tick()
             }
             break;
         case BURN:
-            if(set_power > 199)
+            if(set_power > 49)
             {
                 active_power = set_power;
                 if(!burn())

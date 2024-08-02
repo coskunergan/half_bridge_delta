@@ -85,6 +85,11 @@ namespace namespace_management
 
     ADC adc;
 
+    pwm_dt_spec &toReference(pwm_dt_spec *pointer)
+    {
+        return *pointer;
+    }
+
     class management
     {
     public:
@@ -137,10 +142,10 @@ namespace namespace_management
         }
 
     private:
-        half_driver ch_a{pwm_ch1, pwm_sd1};
-        half_driver ch_b{pwm_ch2, pwm_sd2};
-        half_driver ch_c{pwm_ch3, pwm_sd3};
-        half_driver ch_d{pwm_ch4, pwm_sd4};
+        half_driver ch_a{pwm_ch1, pwm_sd1, pwm_ch2, toReference(nullptr)};
+        half_driver ch_b{pwm_ch2, pwm_sd2, pwm_ch1, pwm_ch3};
+        half_driver ch_c{pwm_ch3, pwm_sd3, pwm_ch4, pwm_ch2};
+        half_driver ch_d{pwm_ch4, pwm_sd4, pwm_ch3, toReference(nullptr)};
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -359,6 +364,8 @@ namespace namespace_management
                 // }
 
                 modbus_regs.igbt_temp_c = mng->ch_d.cutoff_limit;
+                modbus_regs.reserved[0] = mng->ch_c.cutoff_limit;
+                modbus_regs.reserved[1] = mng->ch_d.cutoff_limit;                
 
                 modbus_regs.igbt_temp_d = mng->ch_c.dedect_current;
                 modbus_regs.igbt_temp_e = mng->ch_d.dedect_current;
