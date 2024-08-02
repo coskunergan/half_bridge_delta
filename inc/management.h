@@ -261,6 +261,30 @@ namespace namespace_management
             modbus_regs.resonant_d = 2760;
             pwm_set_pulse_dt(&pwm_relay, 0);
 
+            const struct mcux_ftm_config *config_1
+            {
+                (struct mcux_ftm_config *)pwm_ch1.dev->config
+            };
+            const struct mcux_ftm_config *config_2
+            {
+                (struct mcux_ftm_config *)pwm_ch2.dev->config
+            };
+            const struct mcux_ftm_config *config_3
+            {
+                (struct mcux_ftm_config *)pwm_ch3.dev->config
+            };
+            const struct mcux_ftm_config *config_4
+            {
+                (struct mcux_ftm_config *)pwm_ch4.dev->config
+            };
+
+            arch_irq_lock();
+            config_1->base->CNT = 0;// FOR SYNC
+            config_2->base->CNT = 0;// FOR SYNC
+            config_3->base->CNT = 0;// FOR SYNC
+            config_4->base->CNT = 0;// FOR SYNC
+            arch_irq_unlock(0);
+
             while(1)
             {
                 (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
@@ -334,7 +358,10 @@ namespace namespace_management
                 //     ++modbus_regs.resonant_d;
                 // }
 
-                modbus_regs.igbt_temp_c =  mng->ch_d.cutoff_limit;
+                modbus_regs.igbt_temp_c = mng->ch_d.cutoff_limit;
+
+                modbus_regs.igbt_temp_d = mng->ch_c.dedect_current;
+                modbus_regs.igbt_temp_e = mng->ch_d.dedect_current;
 
                 //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
 

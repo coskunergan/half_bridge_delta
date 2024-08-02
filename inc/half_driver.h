@@ -68,6 +68,7 @@ public:
     {
         gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
         pwm_set_pulse_dt(&pwm_spec, pwm_spec.period / 32);
+        stop();
     }
     inline uint16_t get_period()
     {
@@ -154,6 +155,7 @@ public:
     void zero_cross_tick();
     void second_tick();
     uint16_t cutoff_limit;
+    uint16_t dedect_current{0};
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -176,20 +178,19 @@ private:
     uint16_t output_power;
     uint16_t set_power;
     uint16_t active_power;
-
     uint16_t cutoff_limit_count;
     uint16_t pulse_dedect_count;
     uint16_t available_power;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
-    const int set_pwm_min{40};
-    const int set_pwm_max{450};
-    pi_controller pi_pwm{16, 128, set_pwm_min, set_pwm_max};
+    const int set_duty_min{50};
+    const int set_duty_max{450};
+    pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{256};
-    const uint16_t pulse_dedect_num{100}; // ~1sec
+    const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{100}; // ~1sec
     uint32_t rms_current_sum{0};
     uint32_t rms_current_count{0};

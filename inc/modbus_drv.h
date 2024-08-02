@@ -200,7 +200,7 @@ namespace device_modbus_drv
             unique_lock lk(mb_mutex);
             modbus_regs.drv_checksum = 0x1234;
             modbus_regs.drv_version = DRV_VERSION;
-            
+
             while(1)
             {
                 if(mb->mb_read_cv().try_wait_for(lk, 1000ms))
