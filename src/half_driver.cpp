@@ -41,19 +41,19 @@ bool half_driver::burn()
     output_power = temp / 103;
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    cutoff_limit = (9 * (available_power / 100)) + 100;
+    // cutoff_limit = (9 * (available_power / 100)) + 100;
 
-    if(duty < cutoff_limit)
-    {
-        if(++cutoff_limit_count > cutoff_limit_num)
-        {
-            return false;
-        }
-    }
-    else
-    {
-        cutoff_limit_count = 0;
-    }
+    // if(duty < cutoff_limit)
+    // {
+    //     if(++cutoff_limit_count > cutoff_limit_num)
+    //     {
+    //         return false;
+    //     }
+    // }
+    // else
+    // {
+    //     cutoff_limit_count = 0;
+    // }
     return true;
 }
 
@@ -77,29 +77,32 @@ void half_driver::zero_cross_tick()
     rms_current_val = (rms_current_val + ((rms_current_sum / rms_curr_sample_num) / rms_current_val)) / 2;
 
     //------- releated correnction ------
-    if(&releated_1_spec)
+    //if(state == DEDECT)
     {
-        if(releated_1_duty > set_duty_min)
+        if(&releated_1_spec)
         {
-            uint16_t temp = releated_1_duty / 5;
-            uint16_t temp2 = releated_1_duty / 10 - 19;            
-            temp = (temp > temp2) ? (temp - temp2) : 0;            
-            if(rms_current_val > temp)
+            if(releated_1_duty > set_duty_min)
             {
-                rms_current_val -= temp;
+                uint16_t temp = releated_1_duty / 5;
+                uint16_t temp2 = releated_1_duty / 10 - 19;
+                temp = (temp > temp2) ? (temp - temp2) : 0;
+                if(rms_current_val > temp)
+                {
+                    rms_current_val -= temp;
+                }
             }
         }
-    }
-    if(&releated_2_spec)
-    {
-        if(releated_2_duty > set_duty_min)
+        if(&releated_2_spec)
         {
-            uint16_t temp = releated_2_duty / 5;
-            uint16_t temp2 = releated_2_duty / 10 - 19;            
-            temp = (temp > temp2) ? (temp - temp2) : 0;            
-            if(rms_current_val > temp)
+            if(releated_2_duty > set_duty_min)
             {
-                rms_current_val -= temp;
+                uint16_t temp = releated_2_duty / 5;
+                uint16_t temp2 = releated_2_duty / 10 - 19;
+                temp = (temp > temp2) ? (temp - temp2) : 0;
+                if(rms_current_val > temp)
+                {
+                    rms_current_val -= temp;
+                }
             }
         }
     }

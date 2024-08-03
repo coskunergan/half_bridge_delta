@@ -69,6 +69,7 @@ public:
     {
         gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
         pwm_set_pulse_dt(&pwm_spec, pwm_spec.period / 32);
+        period = resonant_period;
         stop();
     }
     inline uint16_t get_period()
@@ -225,4 +226,5 @@ private:
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
     const uint16_t max_set_power{1600};
+    const uint16_t resonant_period{2760};
 };

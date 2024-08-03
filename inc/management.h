@@ -260,10 +260,6 @@ namespace namespace_management
                 }
             });
 
-            modbus_regs.resonant_a = 2760;
-            modbus_regs.resonant_b = 2760;
-            modbus_regs.resonant_c = 2760;
-            modbus_regs.resonant_d = 2760;
             pwm_set_pulse_dt(&pwm_relay, 0);
 
             const struct mcux_ftm_config *config_1
@@ -284,10 +280,18 @@ namespace namespace_management
             };
 
             arch_irq_lock();
+            config_1->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_2->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_3->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_4->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
             config_1->base->CNT = 0;// FOR SYNC
             config_2->base->CNT = 0;// FOR SYNC
             config_3->base->CNT = 0;// FOR SYNC
             config_4->base->CNT = 0;// FOR SYNC
+            config_1->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_2->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_3->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
+            config_4->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
             arch_irq_unlock(0);
 
             while(1)
@@ -308,6 +312,11 @@ namespace namespace_management
                 modbus_regs.get_power_b = mng->ch_b.get_power();
                 modbus_regs.get_power_c = mng->ch_c.get_power();
                 modbus_regs.get_power_d = mng->ch_d.get_power();
+
+                modbus_regs.resonant_a = mng->ch_a.get_period();
+                modbus_regs.resonant_b = mng->ch_b.get_period();
+                modbus_regs.resonant_c = mng->ch_c.get_period();
+                modbus_regs.resonant_d = mng->ch_d.get_period();
 
                 modbus_regs.duty_a = mng->ch_a.get_duty();
                 modbus_regs.duty_b = mng->ch_b.get_duty();
@@ -341,7 +350,7 @@ namespace namespace_management
 
                 if(relay_state)
                 {
-                    duty_relay = modbus_regs.resonant_b / 2;
+                    duty_relay = modbus_regs.resonant_b / 4;
                 }
                 else
                 {
@@ -353,10 +362,10 @@ namespace namespace_management
                 mng->ch_c.set_set_power(modbus_regs.set_power_c);
                 mng->ch_d.set_set_power(modbus_regs.set_power_d);
 
-                mng->ch_a.set_period(modbus_regs.resonant_a);// TEST
-                mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
-                mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
-                mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
+                // mng->ch_a.set_period(modbus_regs.resonant_a);// TEST
+                // mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
+                // mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
+                // mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
 
                 // if(modbus_regs.set_power_e == 12345)
                 // {
@@ -365,7 +374,7 @@ namespace namespace_management
 
                 modbus_regs.igbt_temp_c = mng->ch_d.cutoff_limit;
                 modbus_regs.reserved[0] = mng->ch_c.cutoff_limit;
-                modbus_regs.reserved[1] = mng->ch_d.cutoff_limit;                
+                modbus_regs.reserved[1] = mng->ch_d.cutoff_limit;
 
                 modbus_regs.igbt_temp_d = mng->ch_c.dedect_current;
                 modbus_regs.igbt_temp_e = mng->ch_d.dedect_current;
