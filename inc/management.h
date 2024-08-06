@@ -85,7 +85,7 @@ namespace namespace_management
 
     ADC adc;
 
-    pwm_dt_spec &toReference(pwm_dt_spec *pointer)
+    half_driver &toReference(half_driver *pointer)
     {
         return *pointer;
     }
@@ -142,10 +142,10 @@ namespace namespace_management
         }
 
     private:
-        half_driver ch_a{pwm_ch1, pwm_sd1, pwm_ch2, toReference(nullptr)};
-        half_driver ch_b{pwm_ch2, pwm_sd2, pwm_ch1, pwm_ch3};
-        half_driver ch_c{pwm_ch3, pwm_sd3, pwm_ch4, pwm_ch2};
-        half_driver ch_d{pwm_ch4, pwm_sd4, pwm_ch3, toReference(nullptr)};
+        half_driver ch_a{pwm_ch1, pwm_sd1, toReference(nullptr), ch_b};
+        half_driver ch_b{pwm_ch2, pwm_sd2, ch_a, ch_c};
+        half_driver ch_c{pwm_ch3, pwm_sd3, ch_b, ch_d};
+        half_driver ch_d{pwm_ch4, pwm_sd4, ch_c, toReference(nullptr)};
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -260,6 +260,8 @@ namespace namespace_management
                 }
             });
 
+            //this_thread::sleep_for(10ms);
+
             pwm_set_pulse_dt(&pwm_relay, 0);
 
             const struct mcux_ftm_config *config_1
@@ -372,12 +374,26 @@ namespace namespace_management
                 //     ++modbus_regs.resonant_d;
                 // }
 
-                modbus_regs.igbt_temp_c = mng->ch_d.cutoff_limit;
-                modbus_regs.reserved[0] = mng->ch_c.cutoff_limit;
-                modbus_regs.reserved[1] = mng->ch_d.cutoff_limit;
+                modbus_regs.igbt_temp_c = mng->ch_a.cutoff_limit;
+                modbus_regs.igbt_temp_d = mng->ch_b.cutoff_limit;
+                modbus_regs.igbt_temp_e = mng->ch_c.cutoff_limit;
+                modbus_regs.reserved[0] = mng->ch_d.cutoff_limit;
 
-                modbus_regs.igbt_temp_d = mng->ch_c.dedect_current;
-                modbus_regs.igbt_temp_e = mng->ch_d.dedect_current;
+                modbus_regs.reserved[1] = mng->ch_a.dedect_current;
+                modbus_regs.reserved[2] = mng->ch_b.dedect_current;
+                modbus_regs.reserved[3] = mng->ch_c.dedect_current;
+                modbus_regs.reserved[4] = mng->ch_d.dedect_current;
+
+                uint16_t total_power = mng->ch_a.get_power();
+                total_power += mng->ch_b.get_power();
+                total_power += mng->ch_c.get_power();
+                total_power += mng->ch_d.get_power();
+
+                mng->ch_a.set_total_power(total_power);
+                mng->ch_b.set_total_power(total_power);
+                mng->ch_c.set_total_power(total_power);
+                mng->ch_d.set_total_power(total_power);
+
 
                 //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
 

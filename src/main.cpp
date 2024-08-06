@@ -9,10 +9,9 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/drivers/gpio.h>
 
-#define DRV_VERSION 500
+#define DRV_VERSION 501
 
 #include "management.h"
-
 
 /***********************************************************/
 int main(void)

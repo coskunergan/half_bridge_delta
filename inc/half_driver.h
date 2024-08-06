@@ -16,13 +16,12 @@
 #include "pi_controller.h"
 #include "math.h"
 
-//#define CONVERT_POWER(u,i)    ((i * 100) / 80)
 #define CONVERT_VOLTAGE(u)    ((u * 100) / 428)
 
 typedef enum
 {
     IDLE = 0,
-    DEDECT,
+    DEDECT_PULSE,
     BURN
 } State_t;
 
@@ -64,11 +63,11 @@ typedef struct
 class half_driver
 {
 public:
-    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd, const struct pwm_dt_spec &r1, const struct pwm_dt_spec &r2) :
-        pwm_spec(pwm), sd_pin_spec(sd), releated_1_spec(r1), releated_2_spec(r2)
+    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd, const half_driver &r1, const half_driver &r2) :
+        pwm_spec(pwm), sd_pin_spec(sd), releated_driver_1(r1), releated_driver_2(r2)
     {
         gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
-        pwm_set_pulse_dt(&pwm_spec, pwm_spec.period / 32);
+        pwm_set_pulse_dt(&pwm_spec, set_duty_min);
         period = resonant_period;
         stop();
     }
@@ -115,7 +114,6 @@ public:
     {
         rms_current_sum -= rms_current_sum / rms_curr_sample_num;
         rms_current_sum += (v * v);
-        //++rms_current_count;
     }
     inline uint16_t get_current_raw()
     {
@@ -149,6 +147,10 @@ public:
         rms_ntc_plate_sum -= rms_ntc_plate_sum / rms_sample_num;
         rms_ntc_plate_sum += (v * v);
     }
+    inline void set_total_power(const uint16_t &v)
+    {
+        total_power = v;
+    }
     inline uint16_t get_ntc_plate_raw()
     {
         return rms_ntc_plate_val;
@@ -161,16 +163,8 @@ public:
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
-    const struct pwm_dt_spec &releated_1_spec;
-    const struct pwm_dt_spec &releated_2_spec;
-    const struct mcux_ftm_config *releated_config_1
-    {
-        (struct mcux_ftm_config *)releated_1_spec.dev->config
-    };
-    const struct mcux_ftm_config *releated_config_2
-    {
-        (struct mcux_ftm_config *)releated_2_spec.dev->config
-    };
+    const half_driver &releated_driver_1;
+    const half_driver &releated_driver_2;
     const struct mcux_ftm_config *config
     {
         (struct mcux_ftm_config *)pwm_spec.dev->config
@@ -179,11 +173,13 @@ private:
     uint16_t convert_plate_temp_to_power(uint32_t &);
     void stop();
     bool burn();
-    bool pulse();
+    bool dedect_pulse();
+    bool dedect_power();
     Info_Flags_t info;
     System_Flags_t flags;
     State_t state{IDLE};
     bool dedect_pan{false};
+    bool dedect_sync{false};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
@@ -193,21 +189,19 @@ private:
     uint16_t cutoff_limit_count;
     uint16_t pulse_dedect_count;
     uint16_t available_power;
+    uint16_t total_power;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
-    uint16_t &releated_1_duty{(uint16_t &)releated_config_1->base->CONTROLS[releated_1_spec.channel].CnV};
-    uint16_t &releated_2_duty{(uint16_t &)releated_config_2->base->CONTROLS[releated_2_spec.channel].CnV};
     const int set_duty_min{50};
     const int set_duty_max{450};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{16};
-    const uint32_t rms_curr_sample_num{256};
+    const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{100}; // ~1sec
-    uint32_t rms_current_sum{0};
-    uint32_t rms_current_count{0};
+    uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};
@@ -220,6 +214,7 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
+    uint16_t current_balanmce_sum{0};
     uint16_t max_operation_voltage{255};
     uint16_t min_operation_voltage{185};
     uint16_t gap_operation_voltage{10};
