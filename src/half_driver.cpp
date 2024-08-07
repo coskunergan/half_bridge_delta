@@ -67,7 +67,14 @@ bool half_driver::dedect_pulse()
     duty = 100;
     gpio_pin_set_dt(&sd_pin_spec, true);
 
-    cutoff_limit = 16;
+    if(total_power == 0)
+    {
+        cutoff_limit = 16;
+    }
+    else
+    {
+        cutoff_limit = 16 + (total_power / 75);
+    }
 
     if((&releated_driver_1) && (&releated_driver_2))
     {
@@ -75,35 +82,41 @@ bool half_driver::dedect_pulse()
         {
             uint32_t temp = releated_driver_1.duty;
             //--------------
-            if(&releated_driver_1.releated_driver_1)
+            if(&releated_driver_1.releated_driver_1 && (releated_driver_1.releated_driver_1.duty > set_duty_min * 2))
             {
-                if(releated_driver_1.releated_driver_1.duty > set_duty_min * 2)
-                {
-                    temp -= releated_driver_1.releated_driver_1.duty / 2; // % 10
-                }
+                uint32_t t = ((270 * 1000) / temp);
+                temp *= 100;
+                temp /= t;
+                cutoff_limit = temp;
             }
-            //--------------
-            uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-            temp2 /= 900;
-            temp2 += 20;
-            cutoff_limit = temp2; // MAX(temp2, cutoff_limit);
+            else
+            {
+                //--------------
+                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
+                temp2 /= 900;
+                temp2 += 20;
+                cutoff_limit = temp2;
+            }
         }
         if(releated_driver_2.duty > set_duty_min * 2)
         {
             uint32_t temp = releated_driver_2.duty;
             //--------------
-            if(&releated_driver_2.releated_driver_2)
+            if(&releated_driver_2.releated_driver_2 && (releated_driver_2.releated_driver_2.duty > set_duty_min * 2))
             {
-                if(releated_driver_2.releated_driver_2.duty > set_duty_min * 2)
-                {
-                    temp -= releated_driver_2.releated_driver_2.duty / 2; // % 10
-                }
+                uint32_t t = ((270 * 1000) / temp);
+                temp *= 100;
+                temp /= t;
+                cutoff_limit = MAX(temp, cutoff_limit);
             }
-            //--------------
-            uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-            temp2 /= 900;
-            temp2 += 20;
-            cutoff_limit = MAX(temp2, cutoff_limit);
+            else
+            {
+                //--------------
+                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
+                temp2 /= 900;
+                temp2 += 20;
+                cutoff_limit = MAX(temp2, cutoff_limit);
+            }
         }
     }
     else
@@ -114,18 +127,21 @@ bool half_driver::dedect_pulse()
             {
                 uint32_t temp = releated_driver_1.duty;
                 //--------------
-                if(&releated_driver_1.releated_driver_1)
+                if(&releated_driver_1.releated_driver_1 && (releated_driver_1.releated_driver_1.duty > set_duty_min * 2))
                 {
-                    if(releated_driver_1.releated_driver_1.duty > set_duty_min * 2)
-                    {
-                        temp -= releated_driver_1.releated_driver_1.duty / 10; // % 10
-                    }
+                    uint32_t t = ((270 * 1000) / temp);
+                    temp *= 100;
+                    temp /= t;
+                    cutoff_limit = temp;
                 }
-                //--------------
-                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                temp2 /= 900;
-                temp2 += 20;
-                cutoff_limit = temp2;//MAX(temp2, cutoff_limit);
+                else
+                {
+                    //--------------
+                    uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
+                    temp2 /= 900;
+                    temp2 += 20;
+                    cutoff_limit = temp2;
+                }
             }
         }
         if(&releated_driver_2)
@@ -133,19 +149,21 @@ bool half_driver::dedect_pulse()
             if(releated_driver_2.duty > set_duty_min * 2)
             {
                 uint32_t temp = releated_driver_2.duty;
-                //--------------
-                if(&releated_driver_2.releated_driver_2)
+                if(&releated_driver_2.releated_driver_2 && (releated_driver_2.releated_driver_2.duty > set_duty_min * 2))
                 {
-                    if(releated_driver_2.releated_driver_2.duty > set_duty_min * 2)
-                    {
-                        temp -= releated_driver_2.releated_driver_2.duty / 10; // % 10
-                    }
+                    uint32_t t = ((270 * 1000) / temp);
+                    temp *= 100;
+                    temp /= t;
+                    cutoff_limit = temp;
                 }
-                //--------------
-                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                temp2 /= 900;
-                temp2 += 20;
-                cutoff_limit = temp2;//MAX(temp2, cutoff_limit);
+                else
+                {
+                    //--------------
+                    uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
+                    temp2 /= 900;
+                    temp2 += 20;
+                    cutoff_limit = temp2;
+                }
             }
         }
     }
