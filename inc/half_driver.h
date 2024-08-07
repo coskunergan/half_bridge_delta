@@ -220,6 +220,7 @@ private:
     uint16_t gap_operation_voltage{10};
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
+    uint8_t dedect_succes_count{0};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
 };

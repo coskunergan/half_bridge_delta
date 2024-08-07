@@ -17,6 +17,7 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty = set_duty_min;
     pi_pwm.clear();
+    dedect_succes_count = 0;
     active_power = 0;
     output_power = 0;
     available_power = 0;
@@ -169,7 +170,15 @@ bool half_driver::dedect_pulse()
     }
     if(dedect_current < cutoff_limit)
     {
-        return true;
+        if(++dedect_succes_count > 2)
+        {
+            dedect_succes_count = 3;
+            return true;
+        }
+    }
+    else
+    {
+        dedect_succes_count = 0;
     }
     return false;
 }
@@ -261,7 +270,7 @@ void half_driver::zero_cross_tick()
                 if(dedect_pulse())
                 {
                     *(uint16_t *)&info |= 0x0F00;
-                    if(set_power > 49)
+                    if(set_power > 199)
                     {
                         state = BURN;
                     }
@@ -273,7 +282,7 @@ void half_driver::zero_cross_tick()
             }
             break;
         case BURN:
-            if(set_power > 49)
+            if(set_power > 199)
             {
                 active_power = set_power;
                 if(!burn())
