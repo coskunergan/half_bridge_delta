@@ -85,7 +85,7 @@ namespace namespace_management
 
     ADC adc;
 
-    half_driver &toReference(half_driver *pointer)
+    const half_driver &toReference(const half_driver *pointer)
     {
         return *pointer;
     }
@@ -359,6 +359,14 @@ namespace namespace_management
                     duty_relay = 0;
                 }
 
+                // if(modbus_regs.set_power_e == 321)
+                // {
+                //     modbus_regs.set_power_a += 2;
+                //modbus_regs.set_power_b +=2;
+                //     modbus_regs.set_power_c += 2;
+                //     modbus_regs.set_power_d += 2;
+                // }
+
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);
                 mng->ch_b.set_set_power(modbus_regs.set_power_b);
                 mng->ch_c.set_set_power(modbus_regs.set_power_c);
@@ -368,11 +376,6 @@ namespace namespace_management
                 // mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
                 // mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
                 // mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
-
-                // if(modbus_regs.set_power_e == 12345)
-                // {
-                //     ++modbus_regs.resonant_d;
-                // }
 
                 modbus_regs.igbt_temp_c = mng->ch_a.cutoff_limit;
                 modbus_regs.igbt_temp_d = mng->ch_b.cutoff_limit;

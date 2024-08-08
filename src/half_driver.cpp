@@ -70,20 +70,20 @@ bool half_driver::dedect_pulse()
 
     if(total_power == 0)
     {
-        cutoff_limit = 16;
+        cutoff_limit = 18;
     }
     else
     {
-        cutoff_limit = 16 + (total_power / 75);
+        cutoff_limit = 18 + (total_power / 75);
     }
 
-    if((&releated_driver_1) && (&releated_driver_2))
+    if((&prev) && (&next))
     {
-        if(releated_driver_1.duty > set_duty_min * 2)
+        if(prev.duty > set_duty_min * 2)
         {
-            uint32_t temp = releated_driver_1.duty;
+            uint32_t temp = prev.duty;
             //--------------
-            if(&releated_driver_1.releated_driver_1 && (releated_driver_1.releated_driver_1.duty > set_duty_min * 2))
+            if(&prev.prev && (prev.prev.duty > set_duty_min * 2))
             {
                 uint32_t t = ((270 * 1000) / temp);
                 temp *= 100;
@@ -95,15 +95,15 @@ bool half_driver::dedect_pulse()
                 //--------------
                 uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
                 temp2 /= 900;
-                temp2 += 20;
+                temp2 += 30;
                 cutoff_limit = temp2;
             }
         }
-        if(releated_driver_2.duty > set_duty_min * 2)
+        if(next.duty > set_duty_min * 2)
         {
-            uint32_t temp = releated_driver_2.duty;
+            uint32_t temp = next.duty;
             //--------------
-            if(&releated_driver_2.releated_driver_2 && (releated_driver_2.releated_driver_2.duty > set_duty_min * 2))
+            if(&next.next && (next.next.duty > set_duty_min * 2))
             {
                 uint32_t t = ((270 * 1000) / temp);
                 temp *= 100;
@@ -115,20 +115,20 @@ bool half_driver::dedect_pulse()
                 //--------------
                 uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
                 temp2 /= 900;
-                temp2 += 20;
+                temp2 += 30;
                 cutoff_limit = MAX(temp2, cutoff_limit);
             }
         }
     }
     else
     {
-        if(&releated_driver_1)
+        if(&prev)
         {
-            if(releated_driver_1.duty > set_duty_min * 2)
+            if(prev.duty > set_duty_min * 2)
             {
-                uint32_t temp = releated_driver_1.duty;
+                uint32_t temp = prev.duty;
                 //--------------
-                if(&releated_driver_1.releated_driver_1 && (releated_driver_1.releated_driver_1.duty > set_duty_min * 2))
+                if(&prev.prev && (prev.prev.duty > set_duty_min * 2))
                 {
                     uint32_t t = ((270 * 1000) / temp);
                     temp *= 100;
@@ -140,17 +140,17 @@ bool half_driver::dedect_pulse()
                     //--------------
                     uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
                     temp2 /= 900;
-                    temp2 += 20;
+                    temp2 += 30;
                     cutoff_limit = temp2;
                 }
             }
         }
-        if(&releated_driver_2)
+        if(&next)
         {
-            if(releated_driver_2.duty > set_duty_min * 2)
+            if(next.duty > set_duty_min * 2)
             {
-                uint32_t temp = releated_driver_2.duty;
-                if(&releated_driver_2.releated_driver_2 && (releated_driver_2.releated_driver_2.duty > set_duty_min * 2))
+                uint32_t temp = next.duty;
+                if(&next.next && (next.next.duty > set_duty_min * 2))
                 {
                     uint32_t t = ((270 * 1000) / temp);
                     temp *= 100;
@@ -162,7 +162,7 @@ bool half_driver::dedect_pulse()
                     //--------------
                     uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
                     temp2 /= 900;
-                    temp2 += 20;
+                    temp2 += 30;
                     cutoff_limit = temp2;
                 }
             }
@@ -231,13 +231,13 @@ void half_driver::zero_cross_tick()
         case DEDECT_PULSE:
             duty = set_duty_min;
             //------- SYNC ---------
-            if(&releated_driver_1)
+            if(&prev)
             {
-                if(releated_driver_1.state == DEDECT_PULSE)
+                if(prev.state == DEDECT_PULSE)
                 {
                     if(dedect_sync == false && (pulse_dedect_count <= (pulse_dedect_num / 2)))
                     {
-                        if((releated_driver_1.pulse_dedect_count - pulse_dedect_count) != (pulse_dedect_num / 4))
+                        if((prev.pulse_dedect_count - pulse_dedect_count) != (pulse_dedect_num / 4))
                         {
                             --pulse_dedect_count;
                         }
