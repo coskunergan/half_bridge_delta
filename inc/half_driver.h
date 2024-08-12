@@ -155,11 +155,16 @@ public:
     {
         return rms_ntc_plate_val;
     }
-
+    inline uint16_t get_limits_val()
+    {
+        return dedect_cutoff_limit;
+    }
+    inline uint16_t get_dedect_current()
+    {
+        return dedect_current;
+    }    
     void zero_cross_tick();
     void second_tick();
-    uint16_t cutoff_limit;
-    uint16_t dedect_current{0};
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -190,6 +195,8 @@ private:
     uint16_t pulse_dedect_count;
     uint16_t available_power;
     uint16_t total_power;
+    uint16_t dedect_cutoff_limit;
+    uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
@@ -214,13 +221,15 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
-    uint16_t current_balanmce_sum{0};
+    uint16_t current_balance_sum{0};
     uint16_t max_operation_voltage{255};
     uint16_t min_operation_voltage{185};
     uint16_t gap_operation_voltage{10};
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
-    uint8_t dedect_succes_count{0};
+    uint32_t dedect_current_sum{0};
+    const uint16_t pulse_dedect_duty{100};
+    const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
 };

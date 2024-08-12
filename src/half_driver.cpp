@@ -17,14 +17,14 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty = set_duty_min;
     pi_pwm.clear();
-    dedect_succes_count = 0;
     active_power = 0;
     output_power = 0;
     available_power = 0;
-    cutoff_limit = 0;
+    dedect_cutoff_limit = 0;
     cutoff_limit_count = 0;
+    dedect_current_sum = 250 * 250 * dedect_current_num;
     dedect_pan = false;
-    dedect_sync = false;
+    //dedect_sync = false;
     state = IDLE;
     *(uint16_t *)&info &= 0xF0FF;
 }
@@ -33,6 +33,20 @@ void half_driver::stop()
 
 bool half_driver::burn()
 {
+    //---------------
+    // if(&next)
+    // {
+    //     if(next.state == DEDECT_PULSE)
+    //     {
+    //         if((next.pulse_dedect_count == (next.pulse_dedect_num - 2)) || (next.pulse_dedect_count == next.pulse_dedect_num - 1))
+    //         {
+    //             gpio_pin_set_dt(&sd_pin_spec, true);
+    //             return true;
+    //         }
+    //     }
+    // }
+    //---------------
+
     gpio_pin_set_dt(&sd_pin_spec, false);
     available_power = active_power;
     uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
@@ -43,8 +57,8 @@ bool half_driver::burn()
     output_power = temp / 103;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    cutoff_limit = (9 * (available_power / 100)) + 100;
-    if(duty < cutoff_limit)
+    dedect_cutoff_limit = (9 * (available_power / 100)) + 100;
+    if(duty < dedect_cutoff_limit)
     {
         if(++cutoff_limit_count > cutoff_limit_num)
         {
@@ -62,123 +76,30 @@ bool half_driver::burn()
 
 bool half_driver::dedect_pulse()
 {
-    current_balanmce_sum /= pulse_dedect_num - 5;
-    dedect_current = rms_current_val - current_balanmce_sum;
-    current_balanmce_sum = 0;
-    duty = 100;
+    current_balance_sum /= pulse_dedect_num - 5;
+    uint32_t temp;
+    if(rms_current_val > current_balance_sum)
+    {
+        temp = (rms_current_val - current_balance_sum);
+    }
+    else
+    {
+        temp = current_balance_sum;
+    }
+    current_balance_sum = 0;
+
+    dedect_current_sum -= dedect_current_sum / dedect_current_num;
+    dedect_current_sum += temp * temp;
+    dedect_current = (dedect_current == 0) ? 1 : dedect_current;
+    dedect_current = (dedect_current + ((dedect_current_sum / dedect_current_num) / dedect_current)) / 2;
+
+    duty = set_duty_min;
     gpio_pin_set_dt(&sd_pin_spec, true);
+    dedect_cutoff_limit = 120;
 
-    if(total_power == 0)
+    if(dedect_current < dedect_cutoff_limit)
     {
-        cutoff_limit = 18;
-    }
-    else
-    {
-        cutoff_limit = 18 + (total_power / 75);
-    }
-
-    if((&prev) && (&next))
-    {
-        if(prev.duty > set_duty_min * 2)
-        {
-            uint32_t temp = prev.duty;
-            //--------------
-            if(&prev.prev && (prev.prev.duty > set_duty_min * 2))
-            {
-                uint32_t t = ((270 * 1000) / temp);
-                temp *= 100;
-                temp /= t;
-                cutoff_limit = temp;
-            }
-            else
-            {
-                //--------------
-                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                temp2 /= 900;
-                temp2 += 30;
-                cutoff_limit = temp2;
-            }
-        }
-        if(next.duty > set_duty_min * 2)
-        {
-            uint32_t temp = next.duty;
-            //--------------
-            if(&next.next && (next.next.duty > set_duty_min * 2))
-            {
-                uint32_t t = ((270 * 1000) / temp);
-                temp *= 100;
-                temp /= t;
-                cutoff_limit = MAX(temp, cutoff_limit);
-            }
-            else
-            {
-                //--------------
-                uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                temp2 /= 900;
-                temp2 += 30;
-                cutoff_limit = MAX(temp2, cutoff_limit);
-            }
-        }
-    }
-    else
-    {
-        if(&prev)
-        {
-            if(prev.duty > set_duty_min * 2)
-            {
-                uint32_t temp = prev.duty;
-                //--------------
-                if(&prev.prev && (prev.prev.duty > set_duty_min * 2))
-                {
-                    uint32_t t = ((270 * 1000) / temp);
-                    temp *= 100;
-                    temp /= t;
-                    cutoff_limit = temp;
-                }
-                else
-                {
-                    //--------------
-                    uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                    temp2 /= 900;
-                    temp2 += 30;
-                    cutoff_limit = temp2;
-                }
-            }
-        }
-        if(&next)
-        {
-            if(next.duty > set_duty_min * 2)
-            {
-                uint32_t temp = next.duty;
-                if(&next.next && (next.next.duty > set_duty_min * 2))
-                {
-                    uint32_t t = ((270 * 1000) / temp);
-                    temp *= 100;
-                    temp /= t;
-                    cutoff_limit = temp;
-                }
-                else
-                {
-                    //--------------
-                    uint32_t temp2 = (temp * temp) / 2 + (temp * 8);
-                    temp2 /= 900;
-                    temp2 += 30;
-                    cutoff_limit = temp2;
-                }
-            }
-        }
-    }
-    if(dedect_current < cutoff_limit)
-    {
-        if(++dedect_succes_count > 2)
-        {
-            dedect_succes_count = 3;
-            return true;
-        }
-    }
-    else
-    {
-        dedect_succes_count = 0;
+        return true;
     }
     return false;
 }
@@ -222,14 +143,17 @@ void half_driver::zero_cross_tick()
         default:
         case IDLE:
             duty = set_duty_min;
+            if(++pulse_dedect_count > pulse_dedect_num)
+            {
+                pulse_dedect_count = 0;
+            }
+            duty = set_duty_min;
             if(set_power > 0)
             {
                 state = DEDECT_PULSE;
-                pulse_dedect_count = 0;
             }
             break;
         case DEDECT_PULSE:
-            duty = set_duty_min;
             //------- SYNC ---------
             if(&prev)
             {
@@ -247,14 +171,9 @@ void half_driver::zero_cross_tick()
                         }
                     }
                 }
-                else
-                {
-                    dedect_sync = false;
-                }
             }
             //-----------------------
             ++pulse_dedect_count;
-
             if(set_power == 0)
             {
                 stop();
@@ -278,10 +197,18 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count < pulse_dedect_num - 4)
             {
-                current_balanmce_sum += rms_current_val;
+                current_balance_sum += rms_current_val;
+            }
+            else if(pulse_dedect_count > (pulse_dedect_num - 4))
+            {
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 15));
             }
             break;
         case BURN:
+            if(++pulse_dedect_count > pulse_dedect_num)
+            {
+                pulse_dedect_count = 0;
+            }
             if(set_power > 199)
             {
                 active_power = set_power;
@@ -296,11 +223,8 @@ void half_driver::zero_cross_tick()
             }
             break;
     }
-
     voltage = CONVERT_VOLTAGE(rms_input_volt_val);
-
     config->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
-
     ++zero_cross_count;
 }
 

@@ -359,13 +359,22 @@ namespace namespace_management
                     duty_relay = 0;
                 }
 
-                // if(modbus_regs.set_power_e == 321)
-                // {
-                //     modbus_regs.set_power_a += 2;
-                //modbus_regs.set_power_b +=2;
-                //     modbus_regs.set_power_c += 2;
-                //     modbus_regs.set_power_d += 2;
-                // }
+                if(modbus_regs.set_power_e & 0x1)
+                {
+                    modbus_regs.set_power_a += 2;
+                }
+                if(modbus_regs.set_power_e & 0x2)
+                {
+                    modbus_regs.set_power_b += 2;
+                }
+                if(modbus_regs.set_power_e & 0x4)
+                {
+                    modbus_regs.set_power_c += 2;
+                }
+                if(modbus_regs.set_power_e & 0x8)
+                {
+                    modbus_regs.set_power_d += 2;
+                }
 
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);
                 mng->ch_b.set_set_power(modbus_regs.set_power_b);
@@ -377,15 +386,15 @@ namespace namespace_management
                 // mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
                 // mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
 
-                modbus_regs.igbt_temp_c = mng->ch_a.cutoff_limit;
-                modbus_regs.igbt_temp_d = mng->ch_b.cutoff_limit;
-                modbus_regs.igbt_temp_e = mng->ch_c.cutoff_limit;
-                modbus_regs.reserved[0] = mng->ch_d.cutoff_limit;
+                modbus_regs.igbt_temp_c = mng->ch_a.get_limits_val();
+                modbus_regs.igbt_temp_d = mng->ch_b.get_limits_val();
+                modbus_regs.igbt_temp_e = mng->ch_c.get_limits_val();
+                modbus_regs.reserved[0] = mng->ch_d.get_limits_val();
 
-                modbus_regs.reserved[1] = mng->ch_a.dedect_current;
-                modbus_regs.reserved[2] = mng->ch_b.dedect_current;
-                modbus_regs.reserved[3] = mng->ch_c.dedect_current;
-                modbus_regs.reserved[4] = mng->ch_d.dedect_current;
+                modbus_regs.reserved[1] = mng->ch_a.get_dedect_current();
+                modbus_regs.reserved[2] = mng->ch_b.get_dedect_current();
+                modbus_regs.reserved[3] = mng->ch_c.get_dedect_current();
+                modbus_regs.reserved[4] = mng->ch_d.get_dedect_current();
 
                 uint16_t total_power = mng->ch_a.get_power();
                 total_power += mng->ch_b.get_power();
