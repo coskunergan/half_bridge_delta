@@ -54,10 +54,10 @@ bool half_driver::burn()
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
-    output_power = temp / 103;// convert power
+    output_power = temp / 79;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    dedect_cutoff_limit = (9 * (available_power / 100)) + 100;
+    dedect_cutoff_limit = (9 * (available_power / 100)) + 75;
     if(duty < dedect_cutoff_limit)
     {
         if(++cutoff_limit_count > cutoff_limit_num)
@@ -76,17 +76,10 @@ bool half_driver::burn()
 
 bool half_driver::dedect_pulse()
 {
-    current_balance_sum /= pulse_dedect_num - 5;
-    uint32_t temp;
-    if(rms_current_val > current_balance_sum)
-    {
-        temp = (rms_current_val - current_balance_sum);
-    }
-    else
-    {
-        temp = current_balance_sum;
-    }
-    current_balance_sum = 0;
+    current_balance = (current_balance == 0) ? 1 : current_balance;
+    current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
+
+    uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
 
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
     dedect_current_sum += temp * temp;
@@ -197,7 +190,8 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count < pulse_dedect_num - 4)
             {
-                current_balance_sum += rms_current_val;
+                current_balance_sum -= current_balance_sum / current_balance_num;
+                current_balance_sum += rms_current_val * rms_current_val;
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {

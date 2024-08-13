@@ -221,14 +221,16 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
-    uint16_t current_balance_sum{0};
     uint16_t max_operation_voltage{255};
     uint16_t min_operation_voltage{185};
     uint16_t gap_operation_voltage{10};
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
+    uint16_t current_balance{0};
     uint32_t dedect_current_sum{0};
+    uint32_t current_balance_sum{0};
     const uint16_t pulse_dedect_duty{100};
+    const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
