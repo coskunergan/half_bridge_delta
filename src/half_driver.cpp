@@ -22,9 +22,8 @@ void half_driver::stop()
     available_power = 0;
     dedect_cutoff_limit = 0;
     cutoff_limit_count = 0;
-    dedect_current_sum = 250 * 250 * dedect_current_num;
+    //dedect_current_sum = 250 * 250 * dedect_current_num[0];
     dedect_pan = false;
-    //dedect_sync = false;
     state = IDLE;
     *(uint16_t *)&info &= 0xF0FF;
 }
@@ -54,7 +53,7 @@ bool half_driver::burn()
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
-    output_power = temp / 79;// convert power
+    output_power = temp / 89;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
     dedect_cutoff_limit = (9 * (available_power / 100)) + 75;
@@ -81,16 +80,16 @@ bool half_driver::dedect_pulse()
 
     uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
 
-    dedect_current_sum -= dedect_current_sum / dedect_current_num;
-    dedect_current_sum += temp * temp;
-    dedect_current = (dedect_current == 0) ? 1 : dedect_current;
-    dedect_current = (dedect_current + ((dedect_current_sum / dedect_current_num) / dedect_current)) / 2;
+    dedect_current_sum[4] -= dedect_current_sum[4] / dedect_current_num[4];
+    dedect_current_sum[4] += temp * temp;
+    dedect_current[4] = (dedect_current[4] == 0) ? 1 : dedect_current[4];
+    dedect_current[4] = (dedect_current[4] + ((dedect_current_sum[4] / dedect_current_num[4]) / dedect_current[4])) / 2;
 
     duty = set_duty_min;
     gpio_pin_set_dt(&sd_pin_spec, true);
     dedect_cutoff_limit = 120;
 
-    if(dedect_current < dedect_cutoff_limit)
+    if(dedect_current[4] < dedect_cutoff_limit)
     {
         return true;
     }
@@ -195,7 +194,15 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 15));
+                size_t index = pulse_dedect_count - (pulse_dedect_num - 3);
+                uint16_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
+
+                dedect_current_sum[index] -= dedect_current_sum[index] / dedect_current_num[index];
+                dedect_current_sum[index] += temp * temp;
+                dedect_current[index] = (dedect_current[index] == 0) ? 1 : dedect_current[index];
+                dedect_current[index] = (dedect_current[index] + ((dedect_current_sum[index] / dedect_current_num[index]) / dedect_current[index])) / 2;
+
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
             }
             break;
         case BURN:

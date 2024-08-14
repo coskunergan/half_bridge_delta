@@ -159,10 +159,10 @@ public:
     {
         return dedect_cutoff_limit;
     }
-    inline uint16_t get_dedect_current()
+    inline uint16_t get_dedect_current(size_t index)
     {
-        return dedect_current;
-    }    
+        return dedect_current[index];
+    }
     void zero_cross_tick();
     void second_tick();
 private:
@@ -196,7 +196,7 @@ private:
     uint16_t available_power;
     uint16_t total_power;
     uint16_t dedect_cutoff_limit;
-    uint16_t dedect_current;
+    uint16_t dedect_current[5];
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
@@ -227,11 +227,11 @@ private:
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
     uint16_t current_balance{0};
-    uint32_t dedect_current_sum{0};
+    uint32_t dedect_current_sum[5] {0, 0, 0, 0, 0};
     uint32_t current_balance_sum{0};
     const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};
-    const uint16_t dedect_current_num{4};
+    const uint16_t dedect_current_num[5] {4, 4, 4, 4, 4};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
 };
