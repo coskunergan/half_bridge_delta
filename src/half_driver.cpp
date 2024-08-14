@@ -26,6 +26,7 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     *(uint16_t *)&info &= 0xF0FF;
+    temp_reducing_power = max_set_power;
 }
 
 /*************************************/
@@ -52,6 +53,7 @@ bool half_driver::burn()
     uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
+    available_power = (temp_reducing_power < available_power) ? temp_reducing_power : available_power;
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
     output_power = temp / 89;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
@@ -87,8 +89,20 @@ bool half_driver::dedect_pulse()
 
     duty = set_duty_min;
     gpio_pin_set_dt(&sd_pin_spec, true);
-    dedect_cutoff_limit = 120;
-
+    dedect_cutoff_limit = active_dedect_limit;
+    //--------------------------
+    if(empty_dedect == false)
+    {
+        if(dedect_current[4] > ((dedect_cutoff_limit * 6) / 5))  // up to %20
+        {
+            if(--empty_dedect_count == 0)
+            {
+                empty_dedect = true;
+                empty_dedect_limit = dedect_current[4];
+            }
+        }
+    }
+    //--------------------------
     if(dedect_current[4] < dedect_cutoff_limit)
     {
         return true;
@@ -114,6 +128,11 @@ void half_driver::zero_cross_tick()
 
     rms_ntc_plate_val = (rms_ntc_plate_val == 0) ? 1 : rms_ntc_plate_val;
     rms_ntc_plate_val = (rms_ntc_plate_val + ((rms_ntc_plate_sum / rms_sample_num) / rms_ntc_plate_val)) / 2;
+
+    if(temp_reducing_power < max_set_power)
+    {
+        ++temp_reducing_power;
+    }
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;
@@ -177,8 +196,9 @@ void half_driver::zero_cross_tick()
             else if(pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;
+                dedect_pan = dedect_pulse();
                 *(uint16_t *)&info &= 0xF0FF;
-                if(dedect_pulse())
+                if(dedect_pan && empty_dedect)
                 {
                     *(uint16_t *)&info |= 0x0F00;
                     if(set_power > 199)
@@ -206,6 +226,96 @@ void half_driver::zero_cross_tick()
             }
             break;
         case BURN:
+            //--------------------
+            if(&prev)
+            {
+                if(prev.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(prev.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_prev_not_dedect = prev.dedect_current[4];
+                            if(backup_prev_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_prev_dedect =  backup_prev_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_prev_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(prev.dedect_pan)
+                        {
+                            if(prev.dedect_current[4] > empty_dedect_limit)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                        else
+                        {
+                            backup_prev_not_dedect = MAX(next.dedect_current[4], backup_prev_not_dedect);
+                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
+                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+            }
+            if(&next)
+            {
+                if(next.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(next.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_next_not_dedect = next.dedect_current[4];
+                            if(backup_next_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_next_dedect =  backup_next_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_next_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(next.dedect_pan)
+                        {
+                            if(next.dedect_current[4] > empty_dedect_limit)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                        else
+                        {
+                            backup_next_not_dedect = MAX(next.dedect_current[4], backup_next_not_dedect);
+                            if((backup_next_not_dedect - stop_loss_next_dedect) > next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
+                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+            }
+            //--------------------
             if(++pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;

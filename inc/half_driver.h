@@ -185,6 +185,7 @@ private:
     State_t state{IDLE};
     bool dedect_pan{false};
     bool dedect_sync{false};
+    bool empty_dedect{false};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
@@ -229,9 +230,21 @@ private:
     uint16_t current_balance{0};
     uint32_t dedect_current_sum[5] {0, 0, 0, 0, 0};
     uint32_t current_balance_sum{0};
+    uint16_t temp_reducing_power;
+    uint16_t backup_prev_not_dedect;
+    uint16_t backup_next_not_dedect;
+    uint16_t stop_loss_prev_dedect;
+    uint16_t stop_loss_next_dedect;
+    uint16_t empty_dedect_limit;
     const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num[5] {4, 4, 4, 4, 4};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
+    const uint16_t stable_dedect_power{300};
+    const uint16_t gap_stable_dedect_power{50};
+    const uint16_t active_dedect_limit{130};
+    const uint16_t stby_dedect_limit{190};
+    const uint16_t empty_dedect_num{300}; // ~3sn
+    uint16_t empty_dedect_count{empty_dedect_num};
 };
