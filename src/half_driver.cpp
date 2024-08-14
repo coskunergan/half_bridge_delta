@@ -58,7 +58,7 @@ bool half_driver::burn()
     output_power = temp / 89;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    dedect_cutoff_limit = (9 * (available_power / 100)) + 75;
+    dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
     if(duty < dedect_cutoff_limit)
     {
         if(++cutoff_limit_count > cutoff_limit_num)
@@ -198,7 +198,7 @@ void half_driver::zero_cross_tick()
                 pulse_dedect_count = 0;
                 dedect_pan = dedect_pulse();
                 *(uint16_t *)&info &= 0xF0FF;
-                if(dedect_pan && empty_dedect)
+                if(dedect_pan /*&& empty_dedect*/)
                 {
                     *(uint16_t *)&info |= 0x0F00;
                     if(set_power > 199)
@@ -261,8 +261,8 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            backup_prev_not_dedect = MAX(next.dedect_current[4], backup_prev_not_dedect);
-                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
+                            backup_prev_not_dedect = MAX(prev.dedect_current[4], backup_prev_not_dedect);
+                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > prev.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
                                 // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
                             {
                                 temp_reducing_power = stable_dedect_power;
