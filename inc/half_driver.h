@@ -232,9 +232,13 @@ private:
     uint32_t current_balance_sum{0};
     uint16_t temp_reducing_power;
     uint16_t backup_prev_not_dedect;
+    uint16_t backup_prev_prev_not_dedect;
     uint16_t backup_next_not_dedect;
+    uint16_t backup_next_next_not_dedect;
     uint16_t stop_loss_prev_dedect;
+    uint16_t stop_loss_prev_prev_dedect;
     uint16_t stop_loss_next_dedect;
+    uint16_t stop_loss_next_next_dedect;
     uint16_t empty_dedect_limit;
     const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};

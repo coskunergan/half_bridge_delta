@@ -227,6 +227,50 @@ void half_driver::zero_cross_tick()
             break;
         case BURN:
             //--------------------
+            if(&prev.prev)
+            {
+                if(prev.prev.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(prev.prev.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_prev_prev_not_dedect = prev.prev.dedect_current[4];
+                            if(backup_prev_prev_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_prev_prev_dedect =  backup_prev_prev_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_prev_prev_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(prev.prev.dedect_pan)
+                        {
+                            if(prev.prev.dedect_current[4] > empty_dedect_limit)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                        else
+                        {
+                            backup_prev_prev_not_dedect = MAX(prev.prev.dedect_current[4], backup_prev_prev_not_dedect);
+                            if((backup_prev_prev_not_dedect - stop_loss_prev_prev_dedect) > prev.prev.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
+                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+            }            
             if(&prev)
             {
                 if(prev.state == DEDECT_PULSE)
@@ -271,6 +315,50 @@ void half_driver::zero_cross_tick()
                     }
                 }
             }
+            if(&next.next)
+            {
+                if(next.next.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(next.next.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_next_next_not_dedect = next.next.dedect_current[4];
+                            if(backup_next_next_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_next_next_dedect =  backup_next_next_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_next_next_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(next.next.dedect_pan)
+                        {
+                            if(next.next.dedect_current[4] > empty_dedect_limit)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                        else
+                        {
+                            backup_next_next_not_dedect = MAX(next.next.dedect_current[4], backup_next_next_not_dedect);
+                            if((backup_next_next_not_dedect - stop_loss_next_next_dedect) > next.next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
+                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+            }            
             if(&next)
             {
                 if(next.state == DEDECT_PULSE)
