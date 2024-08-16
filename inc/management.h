@@ -300,10 +300,10 @@ namespace namespace_management
             {
                 (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
 
-                // modbus_regs.plate_temp_a = mng->ch_a.get_ntc_plate_raw();
-                // modbus_regs.plate_temp_b = mng->ch_b.get_ntc_plate_raw();
-                // modbus_regs.plate_temp_c = mng->ch_c.get_ntc_plate_raw();
-                // modbus_regs.plate_temp_d = mng->ch_d.get_ntc_plate_raw();
+                modbus_regs.plate_temp_a = mng->ch_a.get_ntc_plate_raw();
+                modbus_regs.plate_temp_b = mng->ch_b.get_ntc_plate_raw();
+                modbus_regs.plate_temp_c = mng->ch_c.get_ntc_plate_raw();
+                modbus_regs.plate_temp_d = mng->ch_d.get_ntc_plate_raw();
 
                 modbus_regs.current_a = mng->ch_a.get_current_raw();
                 modbus_regs.current_b = mng->ch_b.get_current_raw();
@@ -391,16 +391,16 @@ namespace namespace_management
                 modbus_regs.igbt_temp_e = mng->ch_c.get_limits_val();
                 modbus_regs.reserved[0] = mng->ch_d.get_limits_val();
 
-                 modbus_regs.reserved[1] = mng->ch_a.get_dedect_current(4);
-                 modbus_regs.reserved[2] = mng->ch_b.get_dedect_current(4);
-                 modbus_regs.reserved[3] = mng->ch_c.get_dedect_current(4);
-                 modbus_regs.reserved[4] = mng->ch_d.get_dedect_current(4);
+                modbus_regs.reserved[1] = mng->ch_a.get_dedect_current(4);
+                modbus_regs.reserved[2] = mng->ch_b.get_dedect_current(4);
+                modbus_regs.reserved[3] = mng->ch_c.get_dedect_current(4);
+                modbus_regs.reserved[4] = mng->ch_d.get_dedect_current(4);
 
-                 modbus_regs.plate_temp_a = mng->ch_b.get_dedect_current(0);
-                 modbus_regs.plate_temp_b = mng->ch_b.get_dedect_current(1);
-                 modbus_regs.plate_temp_c = mng->ch_b.get_dedect_current(2);
-                 modbus_regs.plate_temp_d = mng->ch_b.get_dedect_current(3);
-                 modbus_regs.plate_temp_e = mng->ch_b.get_dedect_current(4);
+                 modbus_regs.plate_temp_a = mng->ch_a.empty_dedect_limit;
+                 modbus_regs.plate_temp_b = mng->ch_b.empty_dedect_limit;
+                 modbus_regs.plate_temp_c = mng->ch_c.empty_dedect_limit;
+                 modbus_regs.plate_temp_d = mng->ch_d.empty_dedect_limit;
+                // modbus_regs.plate_temp_e = mng->ch_b.get_dedect_current(4);
 
                 uint16_t total_power = mng->ch_a.get_power();
                 total_power += mng->ch_b.get_power();
@@ -411,7 +411,6 @@ namespace namespace_management
                 mng->ch_b.set_total_power(total_power);
                 mng->ch_c.set_total_power(total_power);
                 mng->ch_d.set_total_power(total_power);
-
 
                 //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
 

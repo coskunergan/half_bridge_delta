@@ -165,6 +165,7 @@ public:
     }
     void zero_cross_tick();
     void second_tick();
+    uint16_t empty_dedect_limit;
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -208,7 +209,7 @@ private:
     const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
-    const uint16_t cutoff_limit_num{50}; // ~0,5sec
+    const uint16_t cutoff_limit_num{100}; // ~1sec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
@@ -239,7 +240,6 @@ private:
     uint16_t stop_loss_prev_prev_dedect;
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
-    uint16_t empty_dedect_limit;
     const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num[5] {4, 4, 4, 4, 4};
@@ -249,6 +249,6 @@ private:
     const uint16_t gap_stable_dedect_power{50};
     const uint16_t active_dedect_limit{130};
     const uint16_t stby_dedect_limit{190};
-    const uint16_t empty_dedect_num{300}; // ~3sn
+    const uint16_t empty_dedect_num{12}; // ~6sn
     uint16_t empty_dedect_count{empty_dedect_num};
 };

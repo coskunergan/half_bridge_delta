@@ -22,7 +22,8 @@ void half_driver::stop()
     available_power = 0;
     dedect_cutoff_limit = 0;
     cutoff_limit_count = 0;
-    //dedect_current_sum = 250 * 250 * dedect_current_num[0];
+    dedect_current_sum[4] = 250 * 250 * dedect_current_num[4];
+    current_balance_sum = 250 * 250 * current_balance_num;
     dedect_pan = false;
     state = IDLE;
     *(uint16_t *)&info &= 0xF0FF;
@@ -58,7 +59,7 @@ bool half_driver::burn()
     output_power = temp / 89;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
-    dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
+    //dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
     if(duty < dedect_cutoff_limit)
     {
         if(++cutoff_limit_count > cutoff_limit_num)
@@ -69,6 +70,10 @@ bool half_driver::burn()
     else
     {
         cutoff_limit_count = 0;
+        if((duty - dedect_cutoff_limit) > 50)
+        {
+            ++dedect_cutoff_limit;
+        }
     }
     return true;
 }
@@ -101,6 +106,7 @@ bool half_driver::dedect_pulse()
                 empty_dedect_limit = dedect_current[4];
             }
         }
+        return false;
     }
     //--------------------------
     if(dedect_current[4] < dedect_cutoff_limit)
@@ -198,11 +204,12 @@ void half_driver::zero_cross_tick()
                 pulse_dedect_count = 0;
                 dedect_pan = dedect_pulse();
                 *(uint16_t *)&info &= 0xF0FF;
-                if(dedect_pan /*&& empty_dedect*/)
+                if(dedect_pan)
                 {
                     *(uint16_t *)&info |= 0x0F00;
                     if(set_power > 199)
                     {
+                        dedect_cutoff_limit = set_duty_min;
                         state = BURN;
                     }
                 }
@@ -254,7 +261,7 @@ void half_driver::zero_cross_tick()
                     {
                         if(prev.prev.dedect_pan)
                         {
-                            if(prev.prev.dedect_current[4] > empty_dedect_limit)
+                            //if(prev.prev.dedect_current[4] > prev.prev.empty_dedect_limit)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
@@ -270,7 +277,7 @@ void half_driver::zero_cross_tick()
                         }
                     }
                 }
-            }            
+            }
             if(&prev)
             {
                 if(prev.state == DEDECT_PULSE)
@@ -298,7 +305,7 @@ void half_driver::zero_cross_tick()
                     {
                         if(prev.dedect_pan)
                         {
-                            if(prev.dedect_current[4] > empty_dedect_limit)
+                            //if(prev.dedect_current[4] > prev.empty_dedect_limit)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
@@ -342,7 +349,7 @@ void half_driver::zero_cross_tick()
                     {
                         if(next.next.dedect_pan)
                         {
-                            if(next.next.dedect_current[4] > empty_dedect_limit)
+                            //if(next.next.dedect_current[4] > next.next.empty_dedect_limit)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
@@ -358,7 +365,7 @@ void half_driver::zero_cross_tick()
                         }
                     }
                 }
-            }            
+            }
             if(&next)
             {
                 if(next.state == DEDECT_PULSE)
@@ -386,7 +393,7 @@ void half_driver::zero_cross_tick()
                     {
                         if(next.dedect_pan)
                         {
-                            if(next.dedect_current[4] > empty_dedect_limit)
+                            //if(next.dedect_current[4] > next.empty_dedect_limit)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
