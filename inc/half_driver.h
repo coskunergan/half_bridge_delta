@@ -21,6 +21,7 @@
 typedef enum
 {
     IDLE = 0,
+    STABLE_WAIT,
     DEDECT_PULSE,
     BURN
 } State_t;
@@ -159,9 +160,9 @@ public:
     {
         return dedect_cutoff_limit;
     }
-    inline uint16_t get_dedect_current(size_t index)
+    inline uint16_t get_dedect_current()
     {
-        return dedect_current[index];
+        return dedect_current;
     }
     void zero_cross_tick();
     void second_tick();
@@ -198,7 +199,7 @@ private:
     uint16_t available_power;
     uint16_t total_power;
     uint16_t dedect_cutoff_limit;
-    uint16_t dedect_current[5];
+    uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
@@ -229,20 +230,24 @@ private:
     uint16_t max_operation_frequency{45};
     uint16_t min_operation_frequency{65};
     uint16_t current_balance{0};
-    uint32_t dedect_current_sum[5] {0, 0, 0, 0, 0};
+    uint32_t dedect_current_sum{0};
     uint32_t current_balance_sum{0};
     uint16_t temp_reducing_power;
     uint16_t backup_prev_not_dedect;
     uint16_t backup_prev_prev_not_dedect;
+    uint16_t backup_prev_prev_prev_not_dedect;
     uint16_t backup_next_not_dedect;
     uint16_t backup_next_next_not_dedect;
+    uint16_t backup_next_next_next_not_dedect;
     uint16_t stop_loss_prev_dedect;
     uint16_t stop_loss_prev_prev_dedect;
+    uint16_t stop_loss_prev_prev_prev_dedect;
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
+    uint16_t stop_loss_next_next_next_dedect;
     const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};
-    const uint16_t dedect_current_num[5] {4, 4, 4, 4, 4};
+    const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1600};
     const uint16_t resonant_period{2760};
     const uint16_t stable_dedect_power{300};
@@ -250,5 +255,7 @@ private:
     const uint16_t active_dedect_limit{130};
     const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
+    const uint16_t stable_wait_num{200}; // ~2sn
     uint16_t empty_dedect_count{empty_dedect_num};
+    uint16_t stable_wait_count{stable_wait_num};
 };

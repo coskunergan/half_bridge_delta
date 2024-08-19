@@ -22,12 +22,11 @@ void half_driver::stop()
     available_power = 0;
     dedect_cutoff_limit = 0;
     cutoff_limit_count = 0;
-    dedect_current_sum[4] = 250 * 250 * dedect_current_num[4];
+    dedect_current_sum = 250 * 250 * dedect_current_num;
     current_balance_sum = 250 * 250 * current_balance_num;
     dedect_pan = false;
     state = IDLE;
-    *(uint16_t *)&info &= 0xF0FF;
-    temp_reducing_power = max_set_power;
+    temp_reducing_power = stable_dedect_power;
 }
 
 /*************************************/
@@ -87,10 +86,10 @@ bool half_driver::dedect_pulse()
 
     uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
 
-    dedect_current_sum[4] -= dedect_current_sum[4] / dedect_current_num[4];
-    dedect_current_sum[4] += temp * temp;
-    dedect_current[4] = (dedect_current[4] == 0) ? 1 : dedect_current[4];
-    dedect_current[4] = (dedect_current[4] + ((dedect_current_sum[4] / dedect_current_num[4]) / dedect_current[4])) / 2;
+    dedect_current_sum -= dedect_current_sum / dedect_current_num;
+    dedect_current_sum += temp * temp;
+    dedect_current = (dedect_current == 0) ? 1 : dedect_current;
+    dedect_current = (dedect_current + ((dedect_current_sum / dedect_current_num) / dedect_current)) / 2;
 
     duty = set_duty_min;
     gpio_pin_set_dt(&sd_pin_spec, true);
@@ -98,18 +97,18 @@ bool half_driver::dedect_pulse()
     //--------------------------
     if(empty_dedect == false)
     {
-        if(dedect_current[4] > ((dedect_cutoff_limit * 6) / 5))  // up to %20
+        if(dedect_current > ((dedect_cutoff_limit * 6) / 5))  // up to %20
         {
             if(--empty_dedect_count == 0)
             {
                 empty_dedect = true;
-                empty_dedect_limit = dedect_current[4];
+                empty_dedect_limit = dedect_current;
             }
         }
         return false;
     }
     //--------------------------
-    if(dedect_current[4] < dedect_cutoff_limit)
+    if(dedect_current < dedect_cutoff_limit)
     {
         return true;
     }
@@ -167,6 +166,41 @@ void half_driver::zero_cross_tick()
             duty = set_duty_min;
             if(set_power > 0)
             {
+                stable_wait_count = 0;
+                state = STABLE_WAIT;
+            }
+            else
+            {
+                *(uint16_t *)&info &= 0xF0FF;
+            }
+            break;
+        case STABLE_WAIT:
+            //-----------------------
+            ++pulse_dedect_count;
+            if(set_power == 0)
+            {
+                stop();
+            }
+            else if(pulse_dedect_count == pulse_dedect_num - 4)
+            {
+                gpio_pin_set_dt(&sd_pin_spec, false);
+            }
+            else if(pulse_dedect_count > pulse_dedect_num)
+            {
+                pulse_dedect_count = 0;
+                dedect_pulse();
+            }
+            else if(pulse_dedect_count < pulse_dedect_num - 4)
+            {
+                current_balance_sum -= current_balance_sum / current_balance_num;
+                current_balance_sum += rms_current_val * rms_current_val;
+            }
+            else if(pulse_dedect_count > (pulse_dedect_num - 4))
+            {
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
+            }
+            if(++stable_wait_count > stable_wait_num)
+            {
                 state = DEDECT_PULSE;
             }
             break;
@@ -221,20 +255,56 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                size_t index = pulse_dedect_count - (pulse_dedect_num - 3);
-                uint16_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
-
-                dedect_current_sum[index] -= dedect_current_sum[index] / dedect_current_num[index];
-                dedect_current_sum[index] += temp * temp;
-                dedect_current[index] = (dedect_current[index] == 0) ? 1 : dedect_current[index];
-                dedect_current[index] = (dedect_current[index] + ((dedect_current_sum[index] / dedect_current_num[index]) / dedect_current[index])) / 2;
-
                 duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
             }
             break;
         case BURN:
             //--------------------
-            if(&prev.prev)
+            if(&prev != nullptr && &prev.prev != nullptr && &prev.prev.prev != nullptr)
+            {
+                if(prev.prev.prev.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(prev.prev.prev.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_prev_prev_prev_not_dedect = prev.prev.prev.dedect_current;
+                            if(backup_prev_prev_prev_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_prev_prev_prev_dedect =  backup_prev_prev_prev_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_prev_prev_prev_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(prev.prev.prev.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_prev_prev_prev_not_dedect = MAX(prev.prev.prev.dedect_current, backup_prev_prev_prev_not_dedect);
+                            if((backup_prev_prev_prev_not_dedect - stop_loss_prev_prev_prev_dedect) > prev.prev.prev.dedect_current)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+                else if(prev.prev.prev.state == STABLE_WAIT)
+                {
+                    temp_reducing_power = stable_dedect_power;
+                }
+            }
+            if(&prev != nullptr && &prev.prev != nullptr)
             {
                 if(prev.prev.state == DEDECT_PULSE)
                 {
@@ -246,7 +316,7 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            backup_prev_prev_not_dedect = prev.prev.dedect_current[4];
+                            backup_prev_prev_not_dedect = prev.prev.dedect_current;
                             if(backup_prev_prev_not_dedect > active_dedect_limit)
                             {
                                 stop_loss_prev_prev_dedect =  backup_prev_prev_not_dedect - active_dedect_limit;
@@ -261,21 +331,21 @@ void half_driver::zero_cross_tick()
                     {
                         if(prev.prev.dedect_pan)
                         {
-                            //if(prev.prev.dedect_current[4] > prev.prev.empty_dedect_limit)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
+                            temp_reducing_power = stable_dedect_power;
                         }
                         else
                         {
-                            backup_prev_prev_not_dedect = MAX(prev.prev.dedect_current[4], backup_prev_prev_not_dedect);
-                            if((backup_prev_prev_not_dedect - stop_loss_prev_prev_dedect) > prev.prev.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
-                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            backup_prev_prev_not_dedect = MAX(prev.prev.dedect_current, backup_prev_prev_not_dedect);
+                            if((backup_prev_prev_not_dedect - stop_loss_prev_prev_dedect) > prev.prev.dedect_current)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
                         }
                     }
+                }
+                else if(prev.prev.state == STABLE_WAIT)
+                {
+                    temp_reducing_power = stable_dedect_power;
                 }
             }
             if(&prev)
@@ -290,7 +360,7 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            backup_prev_not_dedect = prev.dedect_current[4];
+                            backup_prev_not_dedect = prev.dedect_current;
                             if(backup_prev_not_dedect > active_dedect_limit)
                             {
                                 stop_loss_prev_dedect =  backup_prev_not_dedect - active_dedect_limit;
@@ -305,24 +375,64 @@ void half_driver::zero_cross_tick()
                     {
                         if(prev.dedect_pan)
                         {
-                            //if(prev.dedect_current[4] > prev.empty_dedect_limit)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
+                            temp_reducing_power = stable_dedect_power;
                         }
                         else
                         {
-                            backup_prev_not_dedect = MAX(prev.dedect_current[4], backup_prev_not_dedect);
-                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > prev.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
-                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            backup_prev_not_dedect = MAX(prev.dedect_current, backup_prev_not_dedect);
+                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > prev.dedect_current)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
                         }
                     }
                 }
+                else if(prev.state == STABLE_WAIT)
+                {
+                    temp_reducing_power = stable_dedect_power;
+                }
             }
-            if(&next.next)
+            if(&next != nullptr && &next.next != nullptr && &next.next.next != nullptr)
+            {
+                if(next.next.next.state == DEDECT_PULSE)
+                {
+                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
+                    {
+                        if(next.next.next.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_next_next_next_not_dedect = next.next.next.dedect_current;
+                            if(backup_next_next_next_not_dedect > active_dedect_limit)
+                            {
+                                stop_loss_next_next_next_dedect =  backup_next_next_next_not_dedect - active_dedect_limit;
+                            }
+                            else
+                            {
+                                stop_loss_next_next_next_dedect = 1;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if(next.next.next.dedect_pan)
+                        {
+                            temp_reducing_power = stable_dedect_power;
+                        }
+                        else
+                        {
+                            backup_next_next_next_not_dedect = MAX(next.next.next.dedect_current, backup_next_next_next_not_dedect);
+                            if((backup_next_next_next_not_dedect - stop_loss_next_next_next_dedect) > next.next.next.dedect_current)
+                            {
+                                temp_reducing_power = stable_dedect_power;
+                            }
+                        }
+                    }
+                }
+            } 
+            if(&next != nullptr && &next.next != nullptr)
             {
                 if(next.next.state == DEDECT_PULSE)
                 {
@@ -334,7 +444,7 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            backup_next_next_not_dedect = next.next.dedect_current[4];
+                            backup_next_next_not_dedect = next.next.dedect_current;
                             if(backup_next_next_not_dedect > active_dedect_limit)
                             {
                                 stop_loss_next_next_dedect =  backup_next_next_not_dedect - active_dedect_limit;
@@ -349,16 +459,12 @@ void half_driver::zero_cross_tick()
                     {
                         if(next.next.dedect_pan)
                         {
-                            //if(next.next.dedect_current[4] > next.next.empty_dedect_limit)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
+                            temp_reducing_power = stable_dedect_power;
                         }
                         else
                         {
-                            backup_next_next_not_dedect = MAX(next.next.dedect_current[4], backup_next_next_not_dedect);
-                            if((backup_next_next_not_dedect - stop_loss_next_next_dedect) > next.next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
-                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            backup_next_next_not_dedect = MAX(next.next.dedect_current, backup_next_next_not_dedect);
+                            if((backup_next_next_not_dedect - stop_loss_next_next_dedect) > next.next.dedect_current)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
@@ -378,7 +484,7 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            backup_next_not_dedect = next.dedect_current[4];
+                            backup_next_not_dedect = next.dedect_current;
                             if(backup_next_not_dedect > active_dedect_limit)
                             {
                                 stop_loss_next_dedect =  backup_next_not_dedect - active_dedect_limit;
@@ -393,21 +499,21 @@ void half_driver::zero_cross_tick()
                     {
                         if(next.dedect_pan)
                         {
-                            //if(next.dedect_current[4] > next.empty_dedect_limit)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
+                            temp_reducing_power = stable_dedect_power;
                         }
                         else
                         {
-                            backup_next_not_dedect = MAX(next.dedect_current[4], backup_next_not_dedect);
-                            if((backup_next_not_dedect - stop_loss_next_dedect) > next.dedect_current[4]) // burası yüzünden gir çık yapabilir!!
-                                // eğer olursa bu durunda rms filtrenin num değeri güç ile orantılı arttırılacak!(pişiren için değil dedect yapan için)
+                            backup_next_not_dedect = MAX(next.dedect_current, backup_next_not_dedect);
+                            if((backup_next_not_dedect - stop_loss_next_dedect) > next.dedect_current)
                             {
                                 temp_reducing_power = stable_dedect_power;
                             }
                         }
                     }
+                }
+                else if(next.state == STABLE_WAIT)
+                {
+                    temp_reducing_power = stable_dedect_power;
                 }
             }
             //--------------------
