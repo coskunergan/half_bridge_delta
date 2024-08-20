@@ -210,7 +210,7 @@ private:
     const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
-    const uint16_t cutoff_limit_num{100}; // ~1sec
+    const uint16_t cutoff_limit_num{2}; // ~20mSec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
@@ -245,7 +245,6 @@ private:
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
     uint16_t stop_loss_next_next_next_dedect;
-    const uint16_t pulse_dedect_duty{100};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1600};

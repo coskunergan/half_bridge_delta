@@ -61,7 +61,7 @@ bool half_driver::burn()
     //dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
     if(duty < dedect_cutoff_limit)
     {
-        if(++cutoff_limit_count > cutoff_limit_num)
+        if(++cutoff_limit_count >= cutoff_limit_num)
         {
             return false;
         }
@@ -69,9 +69,9 @@ bool half_driver::burn()
     else
     {
         cutoff_limit_count = 0;
-        if((duty - dedect_cutoff_limit) > 50)
+        if((duty - dedect_cutoff_limit) > (20 + duty / 10))
         {
-            ++dedect_cutoff_limit;
+            dedect_cutoff_limit += 2;
         }
     }
     return true;
@@ -255,7 +255,7 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 25));
             }
             break;
         case BURN:
@@ -431,7 +431,7 @@ void half_driver::zero_cross_tick()
                         }
                     }
                 }
-            } 
+            }
             if(&next != nullptr && &next.next != nullptr)
             {
                 if(next.next.state == DEDECT_PULSE)
