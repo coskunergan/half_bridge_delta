@@ -26,7 +26,7 @@ void half_driver::stop()
     current_balance_sum = 250 * 250 * current_balance_num;
     dedect_pan = false;
     state = IDLE;
-    temp_reducing_power = stable_dedect_power;
+    //temp_reducing_power = stable_dedect_power;
 }
 
 /*************************************/
@@ -69,9 +69,9 @@ bool half_driver::burn()
     else
     {
         cutoff_limit_count = 0;
-        if((duty - dedect_cutoff_limit) > (20 + duty / 10))
+        if((dedect_cutoff_limit < 100) || ((duty - dedect_cutoff_limit) > (20 + duty / 10)))
         {
-            dedect_cutoff_limit += 2;
+            dedect_cutoff_limit += 1;
         }
     }
     return true;
@@ -143,12 +143,12 @@ void half_driver::zero_cross_tick()
     uint8_t fan_diode = 0;
     if(rms_ntc_igbt_val > 2400)
     {
-        fan_igbt = (rms_ntc_igbt_val - 2400) / 100;
+        fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
         fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
     }
     if(rms_ntc_diode_val > 2400)
     {
-        fan_diode = (rms_ntc_diode_val - 2400) / 100;
+        fan_diode = (rms_ntc_diode_val - 2400) / 53;
         fan_diode = (fan_diode > 15) ? 15 : fan_diode;
     }
     *(uint8_t *)&info &= 0xF0;
@@ -255,12 +255,12 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 25));
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
             }
             break;
         case BURN:
             //--------------------
-            if(&prev != nullptr && &prev.prev != nullptr && &prev.prev.prev != nullptr)
+            /*if(&prev != nullptr && &prev.prev != nullptr && &prev.prev.prev != nullptr)
             {
                 if(prev.prev.prev.state == DEDECT_PULSE)
                 {
@@ -515,7 +515,7 @@ void half_driver::zero_cross_tick()
                 {
                     temp_reducing_power = stable_dedect_power;
                 }
-            }
+            }*/
             //--------------------
             if(++pulse_dedect_count > pulse_dedect_num)
             {
