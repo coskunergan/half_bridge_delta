@@ -21,7 +21,7 @@ void half_driver::stop()
     output_power = 0;
     available_power = 0;
     dedect_cutoff_limit = 0;
-    cutoff_limit_count = 0;
+    cutoff_limit_count = start_cutoff_limit_num;
     dedect_current_sum = 250 * 250 * dedect_current_num;
     current_balance_sum = 250 * 250 * current_balance_num;
     dedect_pan = false;
@@ -61,14 +61,20 @@ bool half_driver::burn()
     //dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
     if(duty < dedect_cutoff_limit)
     {
-        if(++cutoff_limit_count >= cutoff_limit_num)
+        if(cutoff_limit_count)
         {
-            return false;
+            if(--cutoff_limit_count == 0)
+            {
+                return false;
+            }
         }
     }
     else
     {
-        cutoff_limit_count = 0;
+        if(cutoff_limit_count < cutoff_limit_num)
+        {
+            cutoff_limit_count = cutoff_limit_num;
+        }
         if((dedect_cutoff_limit < 100) || ((duty - dedect_cutoff_limit) > (20 + duty / 10)))
         {
             dedect_cutoff_limit += 1;
