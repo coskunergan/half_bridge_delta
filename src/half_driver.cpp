@@ -91,7 +91,7 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        if((dedect_cutoff_limit < 100) || ((duty - dedect_cutoff_limit) > (100 + duty / 10)))
+        if((dedect_cutoff_limit < 110) || ((duty - dedect_cutoff_limit) > (100 + duty / 10)))
         {
             dedect_cutoff_limit += 1;
         }
@@ -124,7 +124,7 @@ bool half_driver::dedect_pulse()
         {
             dedect_current_min = dedect_current;
         }
-        else if(dedect_current > (dedect_cutoff_limit + 10)) // high threshold
+        else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
             --dedect_balance_reg;
         }
