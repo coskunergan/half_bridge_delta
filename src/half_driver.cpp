@@ -27,7 +27,10 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
-    ++dedect_balance_reg;
+    if(dedect_balance_reg < (active_dedect_limit / 2))
+    {
+        dedect_balance_reg += 3;
+    }
     dedect_balance_count = dedect_balance_num;
 }
 
@@ -127,6 +130,10 @@ bool half_driver::dedect_pulse()
         else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
             --dedect_balance_reg;
+            if(dedect_balance_reg)
+            {
+                --dedect_balance_reg;
+            }
         }
     }
     //--------------------------
