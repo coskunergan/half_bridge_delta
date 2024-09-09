@@ -26,7 +26,9 @@ void half_driver::stop()
     current_balance_sum = 250 * 250 * current_balance_num;
     dedect_pan = false;
     state = IDLE;
-    //temp_reducing_power = stable_dedect_power;
+    dedect_current_min = 9999;
+    ++dedect_balance_reg;
+    dedect_balance_count = dedect_balance_num;
 }
 
 /*************************************/
@@ -49,15 +51,29 @@ bool half_driver::burn()
 
     gpio_pin_set_dt(&sd_pin_spec, false);
     available_power = active_power;
-    uint16_t avb_power_igbt = convert_igbt_temp_to_power(rms_ntc_igbt_val);
+    uint16_t avb_power_igbt = convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);
     uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
-    available_power = (temp_reducing_power < available_power) ? temp_reducing_power : available_power;
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
+    if(available_power == 0)
+    {
+        return false;
+    }
     output_power = temp / 89;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
+    if(dedect_balance_count)// per:~10sec
+    {
+        if(--dedect_balance_count == 0)
+        {
+            if(dedect_balance_reg)
+            {
+                dedect_balance_count = dedect_balance_num;
+                --dedect_balance_reg;
+            }
+        }
+    }
     //dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
     if(duty < dedect_cutoff_limit)
     {
@@ -75,7 +91,7 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        if((dedect_cutoff_limit < 100) || ((duty - dedect_cutoff_limit) > (20 + duty / 10)))
+        if((dedect_cutoff_limit < 100) || ((duty - dedect_cutoff_limit) > (100 + duty / 10)))
         {
             dedect_cutoff_limit += 1;
         }
@@ -99,20 +115,33 @@ bool half_driver::dedect_pulse()
 
     duty = set_duty_min;
     gpio_pin_set_dt(&sd_pin_spec, true);
-    dedect_cutoff_limit = active_dedect_limit;
-    //--------------------------
-    if(empty_dedect == false)
+
+    dedect_cutoff_limit = active_dedect_limit - dedect_balance_reg;
+
+    if(dedect_balance_reg)
     {
-        if(dedect_current > ((dedect_cutoff_limit * 6) / 5))  // up to %20
+        if(dedect_current_min > dedect_current)
         {
-            if(--empty_dedect_count == 0)
-            {
-                empty_dedect = true;
-                empty_dedect_limit = dedect_current;
-            }
+            dedect_current_min = dedect_current;
         }
-        return false;
+        else if(dedect_current > (dedect_cutoff_limit + 10)) // high threshold
+        {
+            --dedect_balance_reg;
+        }
     }
+    //--------------------------
+    // if(empty_dedect == false)
+    // {
+    //     if(dedect_current > ((dedect_cutoff_limit * 6) / 5))  // up to %20
+    //     {
+    //         if(--empty_dedect_count == 0)
+    //         {
+    //             empty_dedect = true;
+    //             empty_dedect_limit = dedect_current;
+    //         }
+    //     }
+    //     return false;
+    // }
     //--------------------------
     if(dedect_current < dedect_cutoff_limit)
     {
@@ -139,11 +168,6 @@ void half_driver::zero_cross_tick()
 
     rms_ntc_plate_val = (rms_ntc_plate_val == 0) ? 1 : rms_ntc_plate_val;
     rms_ntc_plate_val = (rms_ntc_plate_val + ((rms_ntc_plate_sum / rms_sample_num) / rms_ntc_plate_val)) / 2;
-
-    if(temp_reducing_power < max_set_power)
-    {
-        ++temp_reducing_power;
-    }
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;
@@ -266,262 +290,7 @@ void half_driver::zero_cross_tick()
             break;
         case BURN:
             //--------------------
-            /*if(&prev != nullptr && &prev.prev != nullptr && &prev.prev.prev != nullptr)
-            {
-                if(prev.prev.prev.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(prev.prev.prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_prev_prev_not_dedect = prev.prev.prev.dedect_current;
-                            if(backup_prev_prev_prev_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_prev_prev_prev_dedect =  backup_prev_prev_prev_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_prev_prev_prev_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(prev.prev.prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_prev_prev_not_dedect = MAX(prev.prev.prev.dedect_current, backup_prev_prev_prev_not_dedect);
-                            if((backup_prev_prev_prev_not_dedect - stop_loss_prev_prev_prev_dedect) > prev.prev.prev.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-                else if(prev.prev.prev.state == STABLE_WAIT)
-                {
-                    temp_reducing_power = stable_dedect_power;
-                }
-            }
-            if(&prev != nullptr && &prev.prev != nullptr)
-            {
-                if(prev.prev.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(prev.prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_prev_not_dedect = prev.prev.dedect_current;
-                            if(backup_prev_prev_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_prev_prev_dedect =  backup_prev_prev_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_prev_prev_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(prev.prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_prev_not_dedect = MAX(prev.prev.dedect_current, backup_prev_prev_not_dedect);
-                            if((backup_prev_prev_not_dedect - stop_loss_prev_prev_dedect) > prev.prev.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-                else if(prev.prev.state == STABLE_WAIT)
-                {
-                    temp_reducing_power = stable_dedect_power;
-                }
-            }
-            if(&prev)
-            {
-                if(prev.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_not_dedect = prev.dedect_current;
-                            if(backup_prev_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_prev_dedect =  backup_prev_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_prev_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(prev.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_prev_not_dedect = MAX(prev.dedect_current, backup_prev_not_dedect);
-                            if((backup_prev_not_dedect - stop_loss_prev_dedect) > prev.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-                else if(prev.state == STABLE_WAIT)
-                {
-                    temp_reducing_power = stable_dedect_power;
-                }
-            }
-            if(&next != nullptr && &next.next != nullptr && &next.next.next != nullptr)
-            {
-                if(next.next.next.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(next.next.next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_next_next_not_dedect = next.next.next.dedect_current;
-                            if(backup_next_next_next_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_next_next_next_dedect =  backup_next_next_next_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_next_next_next_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(next.next.next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_next_next_not_dedect = MAX(next.next.next.dedect_current, backup_next_next_next_not_dedect);
-                            if((backup_next_next_next_not_dedect - stop_loss_next_next_next_dedect) > next.next.next.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-            }
-            if(&next != nullptr && &next.next != nullptr)
-            {
-                if(next.next.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(next.next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_next_not_dedect = next.next.dedect_current;
-                            if(backup_next_next_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_next_next_dedect =  backup_next_next_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_next_next_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(next.next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_next_not_dedect = MAX(next.next.dedect_current, backup_next_next_not_dedect);
-                            if((backup_next_next_not_dedect - stop_loss_next_next_dedect) > next.next.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-            }
-            if(&next)
-            {
-                if(next.state == DEDECT_PULSE)
-                {
-                    if(temp_reducing_power < (stable_dedect_power + gap_stable_dedect_power))
-                    {
-                        if(next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_not_dedect = next.dedect_current;
-                            if(backup_next_not_dedect > active_dedect_limit)
-                            {
-                                stop_loss_next_dedect =  backup_next_not_dedect - active_dedect_limit;
-                            }
-                            else
-                            {
-                                stop_loss_next_dedect = 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if(next.dedect_pan)
-                        {
-                            temp_reducing_power = stable_dedect_power;
-                        }
-                        else
-                        {
-                            backup_next_not_dedect = MAX(next.dedect_current, backup_next_not_dedect);
-                            if((backup_next_not_dedect - stop_loss_next_dedect) > next.dedect_current)
-                            {
-                                temp_reducing_power = stable_dedect_power;
-                            }
-                        }
-                    }
-                }
-                else if(next.state == STABLE_WAIT)
-                {
-                    temp_reducing_power = stable_dedect_power;
-                }
-            }*/
+
             //--------------------
             if(++pulse_dedect_count > pulse_dedect_num)
             {
@@ -562,6 +331,14 @@ void half_driver::second_tick()
 
 uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 {
+    if(t > 3700)
+    {
+        return 0; //shutdown
+    }
+    else if(t > 3000)
+    {
+        return max_set_power - (((t - 3000) * 14) / 10); // coeff : 1,4
+    }
     return max_set_power;
 }
 
@@ -569,6 +346,14 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
+    if(t > 3700)
+    {
+        return 0; //shutdown
+    }
+    else if(t > 3000)
+    {
+        return max_set_power - (((t - 3000) * 14) / 10); // coeff : 1,4
+    }
     return max_set_power;
 }
 

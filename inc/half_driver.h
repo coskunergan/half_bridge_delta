@@ -233,7 +233,6 @@ private:
     uint16_t current_balance{0};
     uint32_t dedect_current_sum{0};
     uint32_t current_balance_sum{0};
-    uint16_t temp_reducing_power;
     uint16_t backup_prev_not_dedect;
     uint16_t backup_prev_prev_not_dedect;
     uint16_t backup_prev_prev_prev_not_dedect;
@@ -248,7 +247,8 @@ private:
     uint16_t stop_loss_next_next_next_dedect;
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
-    const uint16_t max_set_power{1600};
+    const uint16_t max_set_power{1200};
+    const uint16_t min_set_power{200};
     const uint16_t resonant_period{2760};
     const uint16_t stable_dedect_power{300};
     const uint16_t gap_stable_dedect_power{50};
@@ -258,4 +258,8 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
+    uint16_t dedect_balance_reg{0};
+    uint16_t dedect_current_min{0};
+    const uint16_t dedect_balance_num{10000}; // ~10sn
+    uint16_t dedect_balance_count{0};
 };
