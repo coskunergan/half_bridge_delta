@@ -210,7 +210,7 @@ private:
     const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
-    const uint16_t cutoff_limit_num{2}; // ~20mSec
+    const uint16_t cutoff_limit_num{3}; // ~30mSec
     const uint16_t start_cutoff_limit_num{100}; // ~1Sec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
@@ -249,7 +249,7 @@ private:
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
-    const uint16_t resonant_period{2760};
+    const uint16_t resonant_period{2500};
     const uint16_t stable_dedect_power{300};
     const uint16_t gap_stable_dedect_power{50};
     const uint16_t active_dedect_limit{215};

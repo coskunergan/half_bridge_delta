@@ -344,6 +344,14 @@ namespace namespace_management
 
                 if(mng->fan.get_fan_error())
                 {
+                    *(uint8_t *)&modbus_regs.info_flags_a &= 0xF;
+                    *(uint8_t *)&modbus_regs.info_flags_a |= 0x1;
+                    *(uint8_t *)&modbus_regs.info_flags_b &= 0xF;
+                    *(uint8_t *)&modbus_regs.info_flags_b |= 0x3;
+                    *(uint8_t *)&modbus_regs.info_flags_c &= 0xF;
+                    *(uint8_t *)&modbus_regs.info_flags_c |= 0x7;
+                    *(uint8_t *)&modbus_regs.info_flags_d &= 0xF;
+                    *(uint8_t *)&modbus_regs.info_flags_d |= 0xF;
                     modbus_regs.set_power_a = 0;
                     modbus_regs.set_power_b = 0;
                     modbus_regs.set_power_c = 0;

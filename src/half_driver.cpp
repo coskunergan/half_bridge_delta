@@ -344,7 +344,7 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
     }
     else if(t > 3000)
     {
-        return max_set_power - (((t - 3000) * 14) / 10); // coeff : 1,4
+        return max_set_power - (((t - 3000) * 7) / 10); // coeff : 0,7
     }
     return max_set_power;
 }
@@ -359,7 +359,7 @@ uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
     }
     else if(t > 3000)
     {
-        return max_set_power - (((t - 3000) * 14) / 10); // coeff : 1,4
+        return max_set_power - (((t - 3000) * 7) / 10); // coeff : 0,7
     }
     return max_set_power;
 }
