@@ -305,6 +305,11 @@ namespace namespace_management
                 modbus_regs.plate_temp_c = mng->ch_c.get_ntc_plate_raw();
                 modbus_regs.plate_temp_d = mng->ch_d.get_ntc_plate_raw();
 
+                modbus_regs.info_flags_a.plate_hot_warn = (modbus_regs.plate_temp_a > 605) ? true : false;
+                modbus_regs.info_flags_b.plate_hot_warn = (modbus_regs.plate_temp_b > 605) ? true : false;
+                modbus_regs.info_flags_c.plate_hot_warn = (modbus_regs.plate_temp_c > 605) ? true : false;
+                modbus_regs.info_flags_d.plate_hot_warn = (modbus_regs.plate_temp_d > 605) ? true : false;
+
                 modbus_regs.current_a = mng->ch_a.get_current_raw();
                 modbus_regs.current_b = mng->ch_b.get_current_raw();
                 modbus_regs.current_c = mng->ch_c.get_current_raw();
@@ -326,7 +331,31 @@ namespace namespace_management
                 modbus_regs.duty_d = mng->ch_d.get_duty();
 
                 modbus_regs.igbt_temp_a = mng->ch_a.get_ntc_diode_raw();
-                modbus_regs.igbt_temp_b = mng->ch_a.get_ntc_igbt_raw();;
+                modbus_regs.igbt_temp_b = mng->ch_a.get_ntc_igbt_raw();
+
+                //-------- igbt temp ------
+
+                modbus_regs.info_flags_a.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_a.igbt_high_temp;
+                modbus_regs.info_flags_b.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_b.igbt_high_temp;
+                modbus_regs.info_flags_c.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_c.igbt_high_temp;
+                modbus_regs.info_flags_d.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_d.igbt_high_temp;
+
+                modbus_regs.set_power_a = (modbus_regs.info_flags_a.igbt_high_temp) ? 0 : modbus_regs.set_power_a;
+                modbus_regs.set_power_b = (modbus_regs.info_flags_b.igbt_high_temp) ? 0 : modbus_regs.set_power_b;
+                modbus_regs.set_power_c = (modbus_regs.info_flags_c.igbt_high_temp) ? 0 : modbus_regs.set_power_c;
+                modbus_regs.set_power_d = (modbus_regs.info_flags_d.igbt_high_temp) ? 0 : modbus_regs.set_power_d;
+
+                //------- plate temp --------
+
+                modbus_regs.info_flags_a.plate_high_temp = (modbus_regs.plate_temp_a > 2800) ? true : (modbus_regs.plate_temp_a < 2000) ? false : modbus_regs.info_flags_a.plate_high_temp;
+                modbus_regs.info_flags_b.plate_high_temp = (modbus_regs.plate_temp_b > 2800) ? true : (modbus_regs.plate_temp_b < 2000) ? false : modbus_regs.info_flags_b.plate_high_temp;
+                modbus_regs.info_flags_c.plate_high_temp = (modbus_regs.plate_temp_c > 2800) ? true : (modbus_regs.plate_temp_c < 2000) ? false : modbus_regs.info_flags_c.plate_high_temp;
+                modbus_regs.info_flags_d.plate_high_temp = (modbus_regs.plate_temp_d > 2800) ? true : (modbus_regs.plate_temp_d < 2000) ? false : modbus_regs.info_flags_d.plate_high_temp;
+
+                modbus_regs.set_power_a = (modbus_regs.info_flags_a.plate_high_temp) ? 0 : modbus_regs.set_power_a;
+                modbus_regs.set_power_b = (modbus_regs.info_flags_b.plate_high_temp) ? 0 : modbus_regs.set_power_b;
+                modbus_regs.set_power_c = (modbus_regs.info_flags_c.plate_high_temp) ? 0 : modbus_regs.set_power_c;
+                modbus_regs.set_power_d = (modbus_regs.info_flags_d.plate_high_temp) ? 0 : modbus_regs.set_power_d;
 
                 modbus_regs.input_volt = mng->ch_a.get_voltage();
                 modbus_regs.input_freq = mng->ch_a.get_freq();
@@ -367,22 +396,22 @@ namespace namespace_management
                     duty_relay = 0;
                 }
 
-                if(modbus_regs.set_power_e & 0x1)
-                {
-                    modbus_regs.set_power_a += 2;
-                }
-                if(modbus_regs.set_power_e & 0x2)
-                {
-                    modbus_regs.set_power_b += 2;
-                }
-                if(modbus_regs.set_power_e & 0x4)
-                {
-                    modbus_regs.set_power_c += 2;
-                }
-                if(modbus_regs.set_power_e & 0x8)
-                {
-                    modbus_regs.set_power_d += 2;
-                }
+                // if(modbus_regs.set_power_e & 0x1)
+                // {
+                //     modbus_regs.set_power_a += 2;
+                // }
+                // if(modbus_regs.set_power_e & 0x2)
+                // {
+                //     modbus_regs.set_power_b += 2;
+                // }
+                // if(modbus_regs.set_power_e & 0x4)
+                // {
+                //     modbus_regs.set_power_c += 2;
+                // }
+                // if(modbus_regs.set_power_e & 0x8)
+                // {
+                //     modbus_regs.set_power_d += 2;
+                // }
 
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);
                 mng->ch_b.set_set_power(modbus_regs.set_power_b);
@@ -403,12 +432,6 @@ namespace namespace_management
                 modbus_regs.reserved[2] = mng->ch_b.get_dedect_current();
                 modbus_regs.reserved[3] = mng->ch_c.get_dedect_current();
                 modbus_regs.reserved[4] = mng->ch_d.get_dedect_current();
-
-                modbus_regs.plate_temp_a = mng->ch_a.empty_dedect_limit;
-                modbus_regs.plate_temp_b = mng->ch_b.empty_dedect_limit;
-                modbus_regs.plate_temp_c = mng->ch_c.empty_dedect_limit;
-                modbus_regs.plate_temp_d = mng->ch_d.empty_dedect_limit;
-                // modbus_regs.plate_temp_e = mng->ch_b.get_dedect_current(4);
 
                 uint16_t total_power = mng->ch_a.get_power();
                 total_power += mng->ch_b.get_power();

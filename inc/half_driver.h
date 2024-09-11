@@ -249,10 +249,10 @@ private:
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
-    const uint16_t resonant_period{2500};
+    const uint16_t resonant_period{2500};// 19.5KHz
     const uint16_t stable_dedect_power{300};
     const uint16_t gap_stable_dedect_power{50};
-    const uint16_t active_dedect_limit{215};
+    const uint16_t active_dedect_limit{200};
     const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn

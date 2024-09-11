@@ -338,13 +338,17 @@ void half_driver::second_tick()
 
 uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 {
-    if(t > 3700)
-    {
+    if(t > 3800)
+    {        
         return 0; //shutdown
     }
-    else if(t > 3000)
+    if(t > 3790)
     {
-        return max_set_power - (((t - 3000) * 7) / 10); // coeff : 0,7
+        return max_set_power - (((t - 3200) * (6 + (t - 3790))) / 10);  // coeff : 0,6 + x
+    }
+    else if(t > 3200)
+    {
+        return max_set_power - (((t - 3200) * 6) / 10); // coeff : 0,6
     }
     return max_set_power;
 }
@@ -353,13 +357,13 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
-    if(t > 3700)
+    if(t > 2800)
     {
         return 0; //shutdown
     }
-    else if(t > 3000)
+    else if(t > 2600)
     {
-        return max_set_power - (((t - 3000) * 7) / 10); // coeff : 0,7
+        return max_set_power - ((t - 2600) * 5);
     }
     return max_set_power;
 }
