@@ -357,13 +357,13 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
-    if(t > 2800)
+    if(t > 3400)
     {
         return 0; //shutdown
     }
-    else if(t > 2600)
+    else if(t > 3200)
     {
-        return max_set_power - ((t - 2600) * 5);
+        return max_set_power - ((t - 3200) * 5);
     }
     return max_set_power;
 }
