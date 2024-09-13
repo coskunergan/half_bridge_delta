@@ -63,7 +63,7 @@ bool half_driver::burn()
     {
         return false;
     }
-    output_power = temp / 89;// convert power
+    output_power = temp / 101;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
     if(dedect_balance_count)// per:~10sec
@@ -94,9 +94,13 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        if((dedect_cutoff_limit < 110) || ((duty - dedect_cutoff_limit) > (100 + duty / 10)))
+        if(dedect_cutoff_limit < 110)
         {
             dedect_cutoff_limit += 1;
+        }
+        else
+        {
+            dedect_cutoff_limit = (available_power * 10 / 37);
         }
     }
     return true;
@@ -339,7 +343,7 @@ void half_driver::second_tick()
 uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 {
     if(t > 3800)
-    {        
+    {
         return 0; //shutdown
     }
     if(t > 3790)
@@ -357,13 +361,13 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
-    if(t > 3400)
+    if(t > 3600)
     {
         return 0; //shutdown
     }
-    else if(t > 3200)
+    else if(t > 3400)
     {
-        return max_set_power - ((t - 3200) * 5);
+        return max_set_power - ((t - 3400) * 5);
     }
     return max_set_power;
 }

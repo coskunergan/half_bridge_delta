@@ -347,10 +347,10 @@ namespace namespace_management
 
                 //------- plate temp --------
 
-                modbus_regs.info_flags_a.plate_high_temp = (modbus_regs.plate_temp_a > 3400) ? true : (modbus_regs.plate_temp_a < 3200) ? false : modbus_regs.info_flags_a.plate_high_temp;
-                modbus_regs.info_flags_b.plate_high_temp = (modbus_regs.plate_temp_b > 3400) ? true : (modbus_regs.plate_temp_b < 3200) ? false : modbus_regs.info_flags_b.plate_high_temp;
-                modbus_regs.info_flags_c.plate_high_temp = (modbus_regs.plate_temp_c > 3400) ? true : (modbus_regs.plate_temp_c < 3200) ? false : modbus_regs.info_flags_c.plate_high_temp;
-                modbus_regs.info_flags_d.plate_high_temp = (modbus_regs.plate_temp_d > 3400) ? true : (modbus_regs.plate_temp_d < 3200) ? false : modbus_regs.info_flags_d.plate_high_temp;
+                modbus_regs.info_flags_a.plate_high_temp = (modbus_regs.plate_temp_a > 3800) ? true : (modbus_regs.plate_temp_a < 3000) ? false : modbus_regs.info_flags_a.plate_high_temp;
+                modbus_regs.info_flags_b.plate_high_temp = (modbus_regs.plate_temp_b > 3800) ? true : (modbus_regs.plate_temp_b < 3000) ? false : modbus_regs.info_flags_b.plate_high_temp;
+                modbus_regs.info_flags_c.plate_high_temp = (modbus_regs.plate_temp_c > 3800) ? true : (modbus_regs.plate_temp_c < 3000) ? false : modbus_regs.info_flags_c.plate_high_temp;
+                modbus_regs.info_flags_d.plate_high_temp = (modbus_regs.plate_temp_d > 3800) ? true : (modbus_regs.plate_temp_d < 3000) ? false : modbus_regs.info_flags_d.plate_high_temp;
 
                 modbus_regs.set_power_a = (modbus_regs.info_flags_a.plate_high_temp) ? 0 : modbus_regs.set_power_a;
                 modbus_regs.set_power_b = (modbus_regs.info_flags_b.plate_high_temp) ? 0 : modbus_regs.set_power_b;
