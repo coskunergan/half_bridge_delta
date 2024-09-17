@@ -78,7 +78,7 @@ bool half_driver::burn()
         }
     }
     //dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
-    if(duty < dedect_cutoff_limit)
+    if((duty < dedect_cutoff_limit) || (duty == set_duty_max))
     {
         if(cutoff_limit_count)
         {
@@ -94,13 +94,31 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        if(dedect_cutoff_limit < 110)
+        else if(dedect_cutoff_limit < 250)
         {
             dedect_cutoff_limit += 1;
         }
         else
         {
-            dedect_cutoff_limit = (available_power * 10 / 37);
+            dedect_cutoff_limit = (output_power * 2) / 3;
+            if(&next)
+            {
+                if(next.state == BURN)
+                {
+                    dedect_cutoff_limit = output_power;
+                }
+            }
+            if(&prev)
+            {
+                if(prev.state == BURN)
+                {
+                    dedect_cutoff_limit = output_power;
+                }
+            }
+            if(dedect_cutoff_limit < 250)
+            {
+                dedect_cutoff_limit = 250;
+            }
         }
     }
     return true;
@@ -361,13 +379,13 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
-    if(t > 3600)
+    if(t > 4000)
     {
         return 0; //shutdown
     }
-    else if(t > 3400)
+    else if(t > 3800)
     {
-        return max_set_power - ((t - 3400) * 5);
+        return max_set_power - ((t - 3800) * 5);
     }
     return max_set_power;
 }

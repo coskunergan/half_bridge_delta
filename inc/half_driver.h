@@ -203,7 +203,7 @@ private:
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
-    const int set_duty_max{550};
+    const int set_duty_max{900};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
@@ -211,7 +211,7 @@ private:
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{3}; // ~30mSec
-    const uint16_t start_cutoff_limit_num{100}; // ~1Sec
+    const uint16_t start_cutoff_limit_num{50}; // ~500mSec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
@@ -249,7 +249,7 @@ private:
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
-    const uint16_t resonant_period{2500};// 19.5KHz
+    const uint16_t resonant_period{2470};// 19.45KHz(like delta)
     const uint16_t stable_dedect_power{300};
     const uint16_t gap_stable_dedect_power{50};
     const uint16_t active_dedect_limit{145};//*****
@@ -260,6 +260,6 @@ private:
     uint16_t stable_wait_count{stable_wait_num};
     uint16_t dedect_balance_reg{0};
     uint16_t dedect_current_min{0};
-    const uint16_t dedect_balance_num{30000}; // ~30sn
+    const uint16_t dedect_balance_num{20000}; // ~20sn
     uint16_t dedect_balance_count{0};
 };
