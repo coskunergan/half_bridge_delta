@@ -1,0 +1,10 @@
+16: Write Multiple Registers
+File Version=2
+Slave ID=3
+Address=20
+Quantity=4
+Display format=unsigned
+0=700
+1=700
+2=700
+3=700
