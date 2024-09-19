@@ -63,7 +63,7 @@ bool half_driver::burn()
     {
         return false;
     }
-    output_power = temp / 89;// convert power
+    output_power = temp / 101;// convert power
     duty = (uint16_t)pi_pwm.update(available_power, output_power);
 
     if(dedect_balance_count)// per:~10sec
@@ -179,6 +179,9 @@ void half_driver::zero_cross_tick()
 
     rms_ntc_plate_val = (rms_ntc_plate_val == 0) ? 1 : rms_ntc_plate_val;
     rms_ntc_plate_val = (rms_ntc_plate_val + ((rms_ntc_plate_sum / rms_sample_num) / rms_ntc_plate_val)) / 2;
+
+    rms_coil_volt_val = (rms_coil_volt_val == 0) ? 1 : rms_coil_volt_val;
+    rms_coil_volt_val = (rms_coil_volt_val + ((rms_coil_volt_sum / rms_coil_volt_sample_num) / rms_coil_volt_val)) / 2;
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;

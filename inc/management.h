@@ -79,6 +79,10 @@ namespace namespace_management
         adc_current_d,
         adc_ntc_diode,
         adc_ntc_igbt,
+        adc_coil_volt_ch2,
+        adc_coil_volt_ch1,
+        adc_coil_volt_ch4,
+        adc_coil_volt_ch3,
         adc_input_volt,
         number_of_adc_ch,
     } adc_t;
@@ -208,6 +212,11 @@ namespace namespace_management
             adc.set_channel_repeat(adc_current_c, 32);
             adc.set_channel_repeat(adc_current_d, 32);
 
+            adc.set_channel_repeat(adc_coil_volt_ch1, 32);
+            adc.set_channel_repeat(adc_coil_volt_ch2, 32);
+            adc.set_channel_repeat(adc_coil_volt_ch3, 32);
+            adc.set_channel_repeat(adc_coil_volt_ch4, 32);
+
             adc.readAsyncISR(0us, [&](size_t idx, int16_t val)
             {
                 switch((adc_t)idx)
@@ -247,6 +256,18 @@ namespace namespace_management
                         mng->ch_b.set_ntc_igbt_raw(val);
                         mng->ch_c.set_ntc_igbt_raw(val);
                         mng->ch_d.set_ntc_igbt_raw(val);
+                        break;
+                    case adc_coil_volt_ch1:
+                        mng->ch_a.set_coil_volt_raw(val);
+                        break;
+                    case adc_coil_volt_ch2:
+                        mng->ch_b.set_coil_volt_raw(val);
+                        break;
+                    case adc_coil_volt_ch3:
+                        mng->ch_c.set_coil_volt_raw(val);
+                        break;
+                    case adc_coil_volt_ch4:
+                        mng->ch_d.set_coil_volt_raw(val);
                         break;
                     case adc_input_volt:
                         mng->ch_a.set_input_volt_raw(val);
@@ -418,6 +439,10 @@ namespace namespace_management
                 mng->ch_c.set_set_power(modbus_regs.set_power_c);
                 mng->ch_d.set_set_power(modbus_regs.set_power_d);
 
+                modbus_regs.resonant_a = mng->ch_a.get_coil_volt_raw();
+                modbus_regs.resonant_b = mng->ch_b.get_coil_volt_raw();
+                modbus_regs.resonant_c = mng->ch_c.get_coil_volt_raw();
+                modbus_regs.resonant_d = mng->ch_d.get_coil_volt_raw();
                 // mng->ch_a.set_period(modbus_regs.resonant_a);// TEST
                 // mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
                 // mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
