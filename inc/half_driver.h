@@ -120,15 +120,6 @@ public:
     {
         return rms_current_val;
     }
-    inline void set_coil_volt_raw(const uint16_t &v)
-    {
-        rms_coil_volt_sum -= rms_coil_volt_sum / rms_coil_volt_sample_num;
-        rms_coil_volt_sum += (v * v);
-    }
-    inline uint16_t get_coil_volt_raw()
-    {
-        return rms_coil_volt_val;
-    }
     inline void set_input_volt_raw(const uint16_t &v)
     {
         rms_input_volt_sum -= rms_input_volt_sum / rms_input_volt_sample_num;
@@ -217,7 +208,6 @@ private:
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{16};
-    const uint32_t rms_coil_volt_sample_num{1024};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{3}; // ~30mSec
@@ -226,8 +216,6 @@ private:
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};
-    uint32_t rms_coil_volt_sum;
-    uint32_t rms_coil_volt_val{0};
     uint32_t rms_ntc_diode_sum{2400 * 2400 * rms_sample_num};
     uint32_t rms_ntc_diode_val{0};
     uint32_t rms_ntc_igbt_sum{2400 * 2400 * rms_sample_num};
@@ -268,6 +256,7 @@ private:
     const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
+    const uint16_t dedect_cutoff_limit_num{110};
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
     uint16_t dedect_balance_reg{0};

@@ -94,13 +94,17 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        else if(dedect_cutoff_limit < 110)
+        else if(dedect_cutoff_limit < dedect_cutoff_limit_num)
         {
             dedect_cutoff_limit += 1;
         }
         else
         {
-            dedect_cutoff_limit = (9 * (available_power / 100)) + 90;
+            dedect_cutoff_limit = (available_power * 10 / 41);
+            if(dedect_cutoff_limit < dedect_cutoff_limit_num)
+            {
+                dedect_cutoff_limit = dedect_cutoff_limit_num;
+            }
         }
     }
     return true;
@@ -179,9 +183,6 @@ void half_driver::zero_cross_tick()
 
     rms_ntc_plate_val = (rms_ntc_plate_val == 0) ? 1 : rms_ntc_plate_val;
     rms_ntc_plate_val = (rms_ntc_plate_val + ((rms_ntc_plate_sum / rms_sample_num) / rms_ntc_plate_val)) / 2;
-
-    rms_coil_volt_val = (rms_coil_volt_val == 0) ? 1 : rms_coil_volt_val;
-    rms_coil_volt_val = (rms_coil_volt_val + ((rms_coil_volt_sum / rms_coil_volt_sample_num) / rms_coil_volt_val)) / 2;
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;
