@@ -78,7 +78,7 @@ bool half_driver::burn()
         }
     }
 
-    if((duty < dedect_cutoff_limit) || (duty == set_duty_max))
+    if((duty < dedect_cutoff_limit) /*|| (duty == set_duty_max)*/)
     {
         if(cutoff_limit_count)
         {
@@ -94,18 +94,12 @@ bool half_driver::burn()
         {
             cutoff_limit_count = cutoff_limit_num;
         }
-        else if(dedect_cutoff_limit < dedect_cutoff_limit_num)
+        else if((duty > 120) && (dedect_cutoff_limit < (duty - 120)))
         {
             dedect_cutoff_limit += 1;
         }
-        else
-        {
-            dedect_cutoff_limit = (available_power * 10 / 41);
-            if(dedect_cutoff_limit < dedect_cutoff_limit_num)
-            {
-                dedect_cutoff_limit = dedect_cutoff_limit_num;
-            }
-        }
+        dedect_cutoff_limit = MAX(dedect_cutoff_limit, (available_power * 10 / 41));
+        dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
     }
     return true;
 }
