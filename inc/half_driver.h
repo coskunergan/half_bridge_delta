@@ -166,7 +166,7 @@ public:
     }
     void zero_cross_tick();
     void second_tick();
-    uint16_t empty_dedect_limit;
+    // uint16_t empty_dedect_limit;
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -188,22 +188,26 @@ private:
     bool dedect_pan{false};
     bool dedect_sync{false};
     bool empty_dedect{false};
+    bool duty_sync{false};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
     uint16_t output_power;
+    uint16_t output_power_sum;
     uint16_t set_power;
     uint16_t active_power;
+    uint16_t duty_ramp;
     uint16_t cutoff_limit_count;
     uint16_t pulse_dedect_count;
     uint16_t available_power;
+    uint16_t available_power_sum;
     uint16_t total_power;
     uint16_t dedect_cutoff_limit;
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
-    const int set_duty_max{600};
+    const int set_duty_max{450};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
@@ -211,7 +215,7 @@ private:
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{3}; // ~30mSec
-    const uint16_t start_cutoff_limit_num{50}; // ~500mSec
+    const uint16_t start_cutoff_limit_num{150}; // ~1.5sec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
@@ -257,6 +261,10 @@ private:
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{110};
+    const uint16_t power_limit_num{100}; // 1sn
+    const uint16_t power_low_limit_num{100}; // 1sn
+    uint16_t power_limit_count;
+    uint16_t power_low_limit_count;
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
     uint16_t dedect_balance_reg{0};
