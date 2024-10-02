@@ -17,6 +17,7 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty_sync = false;
     duty = set_duty_min;
+    rms_duty = set_duty_min;
     duty_ramp = set_duty_min;
     pi_pwm.clear();
     active_power = 0;
@@ -42,22 +43,29 @@ void half_driver::stop()
 
 /*************************************/
 
+Signal_State_t half_driver::get_duty_state()
+{
+    uint16_t duty_temp = duty;
+    rms_duty_sum -= rms_duty_sum / rms_duty_num;
+    rms_duty_sum += duty_temp * duty_temp;
+    rms_duty = (rms_duty == 0) ? 1 : rms_duty;
+    rms_duty = (rms_duty + ((rms_duty_sum / rms_duty_num) / rms_duty)) / 2;
+
+    if((rms_duty - duty_state_gap) > duty_temp)
+    {
+        return FALING;
+    }
+    else if((rms_duty + duty_state_gap) < duty_temp)
+    {
+        return RISING;
+    }
+    return STABLE;
+}
+
+/*************************************/
+
 bool half_driver::burn()
 {
-    //---------------
-    // if(&next)
-    // {
-    //     if(next.state == DEDECT_PULSE)
-    //     {
-    //         if((next.pulse_dedect_count == (next.pulse_dedect_num - 2)) || (next.pulse_dedect_count == next.pulse_dedect_num - 1))
-    //         {
-    //             gpio_pin_set_dt(&sd_pin_spec, true);
-    //             return true;
-    //         }
-    //     }
-    // }
-    //---------------
-
     gpio_pin_set_dt(&sd_pin_spec, false);
     available_power = active_power;
     uint16_t avb_power_igbt = convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);
@@ -69,157 +77,95 @@ bool half_driver::burn()
     {
         return false;
     }
-    output_power = temp / 101;// convert power
-    if(output_power > ((active_power * 3) / 2))
+    output_power = temp / 89;// convert power
+
+    rms_power_sum -= rms_power_sum / rms_power_num;
+    rms_power_sum += output_power * output_power;
+    rms_power = (rms_power == 0) ? 1 : rms_power;
+    rms_power = (rms_power + ((rms_power_sum / rms_power_num) / rms_power)) / 2;
+
+    output_power = rms_power;
+
+    /*Signal_State_t duty_state = */get_duty_state();
+
+    //--------------------------
+    uint32_t next_power_ratio = 9999;
+    uint32_t prev_power_ratio = 9999;
+    if(&next)
     {
-        if(power_limit_count)
+        if(next.state == BURN)
         {
-            if(--power_limit_count == 0)
-            {
-                return false;
-            }
+            next_power_ratio = ((uint32_t)next.rms_power * 200) / next.rms_duty;
         }
     }
-    else if(power_limit_count < power_limit_num)
-    {
-        power_limit_count = power_limit_num;
-    }
-
-    if(output_power < ((active_power * 2) / 3))
-    {
-        if(power_low_limit_count)
-        {
-            if(--power_low_limit_count == 0)
-            {
-                return false;
-            }
-        }
-    }
-    else if(power_low_limit_count < power_low_limit_num)
-    {
-        power_low_limit_count = power_low_limit_num;
-    }
-
     if(&prev)
     {
-        if(prev.duty_sync == true)
+        if(prev.state == BURN)
         {
-            output_power_sum = prev.output_power_sum + output_power;
-            available_power_sum = prev.available_power_sum + available_power;
+            prev_power_ratio = ((uint32_t)prev.rms_power * 200) / prev.rms_duty;
         }
     }
-    uint16_t temp_duty;
-    if(available_power_sum)
+    if(&prev && &next)
     {
-        temp_duty = (uint16_t)pi_pwm.update(available_power_sum, output_power_sum);
+        if(prev.set_power == set_power && next.set_power != set_power)
+        {
+            next_power_ratio = 9999;
+        }
+        else if(prev.set_power != set_power && next.set_power == set_power)
+        {
+            prev_power_ratio = 9999;
+        }
+    }
+    referance_power_ratio = MIN(next_power_ratio, prev_power_ratio);
+    power_ratio = ((uint32_t)rms_power * 200) / rms_duty;
+    //--------------------------
+    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
+    //--------------------------
+
+    if(dedect_balance_count)// per:~10sec
+    {
+        if(--dedect_balance_count == 0)
+        {
+            if(dedect_balance_reg)
+            {
+                dedect_balance_count = dedect_balance_num;
+                --dedect_balance_reg;
+            }
+        }
+    }
+
+    if((temp_duty < dedect_cutoff_limit) /*|| (duty == set_duty_max)*/)
+    {
+        if(cutoff_limit_count)
+        {
+            if(--cutoff_limit_count == 0)
+            {
+                return false;
+            }
+        }
     }
     else
     {
-        temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
-    }
-    //---------------
-    if(&next)
-    {
-        if((next.state == BURN) && (next.active_power == active_power))
+        if(cutoff_limit_count < cutoff_limit_num)
         {
-            if(duty_ramp > next.duty)
-            {
-                --duty_ramp;
-            }
-            else if(duty_ramp < next.duty)
-            {
-                ++duty_ramp;
-            }
-            temp_duty = duty_ramp;
-            duty_sync = true;
+            cutoff_limit_count = cutoff_limit_num;
         }
-        else if(duty_sync)
+        else if(cutoff_limit_count > cutoff_limit_num)
         {
-            return false;
+            --cutoff_limit_count;
         }
-    }
-
-    // if(((&prev == nullptr) || (prev.duty_sync == false)) && (duty_sync))
-    // {
-    //     if(temp_duty < dedect_cutoff_limit)
-    //     {
-    //         if(cutoff_limit_count)
-    //         {
-    //             if(--cutoff_limit_count == 0)
-    //             {
-    //                 if(&next)
-    //                 {
-    //                     if(next.duty_sync == true)
-    //                     {
-    //                         //next.dedect_cutoff_limit = 999;
-    //                         //next->cutoff_limit_count = 1;
-    //                     }
-    //                 }
-    //                 return false;
-    //             }
-    //         }
-    //     }
-    //     else
-    //     {
-    //         if(cutoff_limit_count < cutoff_limit_num)
-    //         {
-    //             cutoff_limit_count = cutoff_limit_num;
-    //         }
-    //         else if(cutoff_limit_count > cutoff_limit_num)
-    //         {
-    //             --cutoff_limit_count;
-    //         }
-    //         else if((temp_duty > dedect_cutoff_limit_num) && (dedect_cutoff_limit < (temp_duty - 60)))
-    //         {
-    //             dedect_cutoff_limit += 1;
-    //         }
-    //         //dedect_cutoff_limit = MAX(dedect_cutoff_limit, (available_power * 10 / 41));
-    //         dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
-    //     }
-    // }
-    // else
-    if(duty_sync == false)
-    {
-        if(dedect_balance_count)// per:~10sec
+        else if(power_ratio > referance_power_ratio)
         {
-            if(--dedect_balance_count == 0)
-            {
-                if(dedect_balance_reg)
-                {
-                    dedect_balance_count = dedect_balance_num;
-                    --dedect_balance_reg;
-                }
-            }
-        }
-
-        if((temp_duty < dedect_cutoff_limit) /*|| (duty == set_duty_max)*/)
-        {
-            if(cutoff_limit_count)
-            {
-                if(--cutoff_limit_count == 0)
-                {
-                    return false;
-                }
-            }
-        }
-        else
-        {
-            if(cutoff_limit_count < cutoff_limit_num)
-            {
-                cutoff_limit_count = cutoff_limit_num;
-            }
-            else if(cutoff_limit_count > cutoff_limit_num)
-            {
-                --cutoff_limit_count;
-            }
-            else if((temp_duty > dedect_cutoff_limit_num) && (dedect_cutoff_limit < (temp_duty - 35)))
+            if((power_ratio - referance_power_ratio) > dedect_cutoff_limit)
             {
                 dedect_cutoff_limit += 1;
-                cutoff_limit_count += 2;//for delay
             }
-            //dedect_cutoff_limit = MAX(dedect_cutoff_limit, (available_power * 10 / 41));
-            dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
+            else if((power_ratio - referance_power_ratio) < dedect_cutoff_limit)
+            {
+                dedect_cutoff_limit -= 1;
+            }
         }
+        dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
     }
 
     duty = (uint16_t)temp_duty;
@@ -406,6 +352,8 @@ void half_driver::zero_cross_tick()
                     if(set_power > 199)
                     {
                         dedect_cutoff_limit = set_duty_min;
+                        rms_power_sum = set_power * set_power * rms_power_num;
+                        rms_duty_sum = 0;
                         state = BURN;
                     }
                 }

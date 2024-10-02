@@ -26,6 +26,13 @@ typedef enum
     BURN
 } State_t;
 
+typedef enum
+{
+    STABLE = 0,
+    RISING,
+    FALING
+} Signal_State_t;
+
 struct mcux_ftm_config
 {
     FTM_Type *base;
@@ -166,7 +173,6 @@ public:
     }
     void zero_cross_tick();
     void second_tick();
-    // uint16_t empty_dedect_limit;
 private:
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
@@ -178,10 +184,15 @@ private:
     };
     uint16_t convert_igbt_temp_to_power(uint32_t &);
     uint16_t convert_plate_temp_to_power(uint32_t &);
+    Signal_State_t get_duty_state();
     void stop();
     bool burn();
     bool dedect_pulse();
     bool dedect_power();
+    const uint16_t rms_duty_num{64};
+    const uint16_t duty_state_gap{10};
+    uint32_t rms_duty_sum;
+    uint16_t rms_duty;
     Info_Flags_t info;
     System_Flags_t flags;
     State_t state{IDLE};
@@ -193,6 +204,9 @@ private:
     uint16_t voltage;
     uint16_t frequency;
     uint16_t output_power;
+    uint16_t rms_power;
+    uint32_t rms_power_sum;
+    const uint32_t rms_power_num{32};
     uint16_t output_power_sum;
     uint16_t set_power;
     uint16_t active_power;
@@ -203,6 +217,8 @@ private:
     uint16_t available_power_sum;
     uint16_t total_power;
     uint16_t dedect_cutoff_limit;
+    uint16_t referance_power_ratio;
+    uint16_t power_ratio;
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
