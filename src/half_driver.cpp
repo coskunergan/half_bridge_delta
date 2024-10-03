@@ -89,35 +89,57 @@ bool half_driver::burn()
     /*Signal_State_t duty_state = */get_duty_state();
 
     //--------------------------
-    uint32_t next_power_ratio = 9999;
-    uint32_t prev_power_ratio = 9999;
+    referance_ratio = 9999;
+    referance_duty = 0;
     if(&next)
     {
         if(next.state == BURN)
         {
-            next_power_ratio = ((uint32_t)next.rms_power * 200) / next.rms_duty;
+            uint32_t temp = ((uint32_t)next.rms_power * 100) / next.rms_duty;
+            if(referance_ratio > temp)
+            {
+                referance_ratio = temp;
+                referance_duty = next.rms_duty;
+            }
+            if(&next.next && (next.next.state == BURN))
+            {
+                uint32_t temp = ((uint32_t)next.next.rms_power * 100) / next.next.rms_duty;
+                if(referance_ratio > temp)
+                {
+                    referance_ratio = temp;
+                    referance_duty = next.next.rms_duty;
+                }
+            }
         }
+
     }
     if(&prev)
     {
         if(prev.state == BURN)
         {
-            prev_power_ratio = ((uint32_t)prev.rms_power * 200) / prev.rms_duty;
+            uint32_t temp = ((uint32_t)prev.rms_power * 100) / prev.rms_duty;
+            if(referance_ratio > temp)
+            {
+                referance_ratio = temp;
+                referance_duty = prev.rms_duty;
+            }
+            if(&prev.prev && (prev.prev.state == BURN))
+            {
+                uint32_t temp = ((uint32_t)prev.prev.rms_power * 100) / prev.prev.rms_duty;
+                if(referance_ratio > temp)
+                {
+                    referance_ratio = temp;
+                    referance_duty = prev.prev.rms_duty;
+                }
+            }
         }
     }
-    if(&prev && &next)
+
+    if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
     {
-        if(prev.set_power == set_power && next.set_power != set_power)
-        {
-            next_power_ratio = 9999;
-        }
-        else if(prev.set_power != set_power && next.set_power == set_power)
-        {
-            prev_power_ratio = 9999;
-        }
+        referance_duty = rms_duty;
     }
-    referance_power_ratio = MIN(next_power_ratio, prev_power_ratio);
-    power_ratio = ((uint32_t)rms_power * 200) / rms_duty;
+
     //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
     //--------------------------
@@ -154,19 +176,17 @@ bool half_driver::burn()
         {
             --cutoff_limit_count;
         }
-        else if(power_ratio > referance_power_ratio)
+        else if(referance_duty == rms_duty)
         {
-            if((power_ratio - referance_power_ratio) > dedect_cutoff_limit)
-            {
-                dedect_cutoff_limit += 1;
-            }
-            else if((power_ratio - referance_power_ratio) < dedect_cutoff_limit)
-            {
-                dedect_cutoff_limit -= 1;
-            }
+            dedect_cutoff_limit = dedect_cutoff_limit_num;
         }
-        dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
+        else
+        {
+            dedect_cutoff_limit = (referance_duty * 8) / 10; // %20
+        }
     }
+
+    dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
     duty = (uint16_t)temp_duty;
 

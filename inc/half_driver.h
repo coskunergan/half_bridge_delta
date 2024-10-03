@@ -89,7 +89,7 @@ public:
     }
     inline uint16_t get_duty()
     {
-        return duty;
+        return rms_duty;
     }
     inline uint16_t get_power()
     {
@@ -217,7 +217,8 @@ private:
     uint16_t available_power_sum;
     uint16_t total_power;
     uint16_t dedect_cutoff_limit;
-    uint16_t referance_power_ratio;
+    uint16_t referance_ratio;
+    uint16_t referance_duty;
     uint16_t power_ratio;
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
@@ -230,8 +231,8 @@ private:
     const uint32_t rms_input_volt_sample_num{16};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
-    const uint16_t cutoff_limit_num{3}; // ~30mSec
-    const uint16_t start_cutoff_limit_num{150}; // ~1.5sec
+    const uint16_t cutoff_limit_num{10}; // ~10mSec
+    const uint16_t start_cutoff_limit_num{200}; // ~2.0sec
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
