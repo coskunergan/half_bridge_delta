@@ -137,7 +137,7 @@ bool half_driver::burn()
 
     if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
     {
-        referance_duty = rms_duty;
+        referance_duty = dedect_cutoff_limit_num + ((available_power - 200) / 6);
     }
 
     //--------------------------
@@ -175,10 +175,6 @@ bool half_driver::burn()
         else if(cutoff_limit_count > cutoff_limit_num)
         {
             --cutoff_limit_count;
-        }
-        else if(referance_duty == rms_duty)
-        {
-            dedect_cutoff_limit = dedect_cutoff_limit_num;
         }
         else
         {
