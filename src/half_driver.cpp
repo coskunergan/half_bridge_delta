@@ -95,41 +95,52 @@ bool half_driver::burn()
     {
         if(next.state == BURN)
         {
-            uint32_t temp = ((uint32_t)next.rms_power * 100) / next.rms_duty;
-            if(referance_ratio > temp)
+            if((next.rms_duty != next.set_duty_max) && (next.available_power > (next.rms_power / 20) * 19))
             {
-                referance_ratio = temp;
-                referance_duty = next.rms_duty;
-            }
-            if(&next.next && (next.next.state == BURN))
-            {
-                uint32_t temp = ((uint32_t)next.next.rms_power * 100) / next.next.rms_duty;
+                uint32_t temp = ((uint32_t)next.rms_power * 100) / next.rms_duty;
                 if(referance_ratio > temp)
                 {
                     referance_ratio = temp;
-                    referance_duty = next.next.rms_duty;
+                    referance_duty = next.rms_duty;
+                }
+            }
+            if(&next.next && (next.next.state == BURN))
+            {
+                if((next.next.rms_duty != next.next.set_duty_max) && (next.next.available_power > (next.next.rms_power / 20) * 19))
+                {
+                    uint32_t temp = ((uint32_t)next.next.rms_power * 100) / next.next.rms_duty;
+                    if(referance_ratio > temp)
+                    {
+                        referance_ratio = temp;
+                        referance_duty = next.next.rms_duty;
+                    }
                 }
             }
         }
-
     }
     if(&prev)
     {
         if(prev.state == BURN)
         {
-            uint32_t temp = ((uint32_t)prev.rms_power * 100) / prev.rms_duty;
-            if(referance_ratio > temp)
+            if((prev.rms_duty != prev.set_duty_max) && (prev.available_power > (prev.rms_power / 20) * 19))
             {
-                referance_ratio = temp;
-                referance_duty = prev.rms_duty;
-            }
-            if(&prev.prev && (prev.prev.state == BURN))
-            {
-                uint32_t temp = ((uint32_t)prev.prev.rms_power * 100) / prev.prev.rms_duty;
+                uint32_t temp = ((uint32_t)prev.rms_power * 100) / prev.rms_duty;
                 if(referance_ratio > temp)
                 {
                     referance_ratio = temp;
-                    referance_duty = prev.prev.rms_duty;
+                    referance_duty = prev.rms_duty;
+                }
+            }
+            if(&prev.prev && (prev.prev.state == BURN))
+            {
+                if((prev.prev.rms_duty != prev.prev.set_duty_max) && (prev.prev.available_power > (prev.prev.rms_power / 20) * 19))
+                {
+                    uint32_t temp = ((uint32_t)prev.prev.rms_power * 100) / prev.prev.rms_duty;
+                    if(referance_ratio > temp)
+                    {
+                        referance_ratio = temp;
+                        referance_duty = prev.prev.rms_duty;
+                    }
                 }
             }
         }
@@ -217,9 +228,9 @@ bool half_driver::dedect_pulse()
         else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
             --dedect_balance_reg;
-            if(dedect_balance_reg)
+            if(dedect_balance_reg > 1)
             {
-                --dedect_balance_reg;
+                dedect_balance_reg -= 2;
             }
         }
     }

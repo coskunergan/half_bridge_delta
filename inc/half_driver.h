@@ -120,8 +120,11 @@ public:
     }
     inline void set_current_raw(const int16_t &v)
     {
-        rms_current_sum -= rms_current_sum / rms_curr_sample_num;
-        rms_current_sum += (v * v);
+        if(v > 0)// only positive current alternans!
+        {
+            rms_current_sum -= rms_current_sum / rms_curr_sample_num;
+            rms_current_sum += (v * v);
+        }
     }
     inline uint16_t get_current_raw()
     {
@@ -270,7 +273,7 @@ private:
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
-    const uint16_t resonant_period{2760};// 19.45KHz(like delta 2470)
+    const uint16_t resonant_period{2760/*2470*/};// 19.45KHz(like delta 2470)
     const uint16_t stable_dedect_power{300};
     const uint16_t gap_stable_dedect_power{50};
     const uint16_t active_dedect_limit{215/*145*/};//*****
