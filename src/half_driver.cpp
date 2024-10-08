@@ -93,7 +93,7 @@ bool half_driver::burn()
     referance_duty = 0;
     if(&next)
     {
-        if(next.state == BURN)
+        if((next.state == BURN) && (next.active_power == active_power))
         {
             if((next.rms_duty != next.set_duty_max) && (next.available_power > (next.rms_power / 20) * 19))
             {
@@ -104,7 +104,7 @@ bool half_driver::burn()
                     referance_duty = next.rms_duty;
                 }
             }
-            if(&next.next && (next.next.state == BURN))
+            if((&next.next) && (next.next.state == BURN) && (next.next.active_power == active_power))
             {
                 if((next.next.rms_duty != next.next.set_duty_max) && (next.next.available_power > (next.next.rms_power / 20) * 19))
                 {
@@ -120,7 +120,7 @@ bool half_driver::burn()
     }
     if(&prev)
     {
-        if(prev.state == BURN)
+        if((prev.state == BURN) && (prev.active_power == active_power))
         {
             if((prev.rms_duty != prev.set_duty_max) && (prev.available_power > (prev.rms_power / 20) * 19))
             {
@@ -131,7 +131,7 @@ bool half_driver::burn()
                     referance_duty = prev.rms_duty;
                 }
             }
-            if(&prev.prev && (prev.prev.state == BURN))
+            if((&prev.prev) && (prev.prev.state == BURN) && (prev.prev.active_power == active_power))
             {
                 if((prev.prev.rms_duty != prev.prev.set_duty_max) && (prev.prev.available_power > (prev.prev.rms_power / 20) * 19))
                 {
