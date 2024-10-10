@@ -120,7 +120,7 @@ public:
     }
     inline void set_current_raw(const int16_t &v)
     {
-        if(v > 0)// only positive current alternans!
+        if(v < 0)// only negative current alternans!
         {
             rms_current_sum -= rms_current_sum / rms_curr_sample_num;
             rms_current_sum += (v * v);
