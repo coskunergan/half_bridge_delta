@@ -23,7 +23,7 @@ namespace device_modbus_drv
     using namespace std::chrono;
     using namespace device_modbus_slave;
     ZPP_THREAD_STACK_DEFINE(drv_modbus_stack, 1024);
-    const uint16_t drv_slave_id{3}; //  IPC-3{3} , IPC-2{1}(slave) , IPC-1{2}
+    const uint16_t drv_slave_id{3}; //  IPC-3{3(FSW0000233)} , IPC-2{1(FSW0000232)}(slave) , IPC-1{2(FSW0000231)}
     const size_t drv_modbus_try_count{5};// ~5sn
     const milliseconds modbus_stream_check_delay{3s};
     static condition_variable modbus_read_cv;
