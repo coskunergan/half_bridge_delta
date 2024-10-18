@@ -159,11 +159,12 @@ bool half_driver::burn()
     {
         if(--dedect_balance_count == 0)
         {
+            *(uint16_t *)&info |= 0xF00;
+            dedect_balance_count = dedect_balance_num;
             if(dedect_balance_reg)
-            {
-                dedect_balance_count = dedect_balance_num;
+            {                
                 --dedect_balance_reg;
-            }
+            }            
         }
     }
 
@@ -248,6 +249,33 @@ bool half_driver::dedect_pulse()
     //     return false;
     // }
     //--------------------------
+
+    if(dedect_current >= active_dedect_limit)
+    {
+        temp = 14 - ((dedect_current - active_dedect_limit) / 3);
+        if(temp > 14)
+        {
+            temp = 0;
+        }
+        *(uint16_t *)&info |= ((temp) << 8);
+    }
+    else
+    {
+        temp = 15;
+    }
+
+    if(&prev && prev.state == BURN)
+    {
+        temp = 0;
+    }
+    if(&next && next.state == BURN)
+    {
+        temp = 0;
+    }
+
+    *(uint16_t *)&info &= 0xF0FF;
+    *(uint16_t *)&info |= ((temp) << 8);
+
     if(dedect_current < dedect_cutoff_limit)
     {
         return true;
@@ -372,10 +400,8 @@ void half_driver::zero_cross_tick()
             {
                 pulse_dedect_count = 0;
                 dedect_pan = dedect_pulse();
-                *(uint16_t *)&info &= 0xF0FF;
                 if(dedect_pan)
                 {
-                    *(uint16_t *)&info |= 0x0F00;
                     if(set_power > 199)
                     {
                         dedect_cutoff_limit = set_duty_min;

@@ -289,6 +289,6 @@ private:
     uint16_t stable_wait_count{stable_wait_num};
     uint16_t dedect_balance_reg{0};
     uint16_t dedect_current_min{0};
-    const uint16_t dedect_balance_num{20000}; // ~20sn
+    const uint16_t dedect_balance_num{3000}; // ~3sn
     uint16_t dedect_balance_count{0};
 };
