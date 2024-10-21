@@ -39,6 +39,7 @@ void half_driver::stop()
         dedect_balance_reg += 3;
     }
     dedect_balance_count = dedect_balance_num;
+    *(uint16_t *)&info &= 0xF0FF;
 }
 
 /*************************************/
@@ -155,16 +156,26 @@ bool half_driver::burn()
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
     //--------------------------
 
-    if(dedect_balance_count)// per:~10sec
+    if(dedect_balance_count)// per:~3sec
     {
         if(--dedect_balance_count == 0)
         {
-            *(uint16_t *)&info |= 0xF00;
+            if((*(uint16_t *)&info & 0x0F00) == 0x0F00)
+            {
+                if(set_power < min_set_power)
+                {
+                    return false;// stop
+                }
+            }
+            else
+            {
+                *(uint16_t *)&info |= 0xF00;
+            }
             dedect_balance_count = dedect_balance_num;
             if(dedect_balance_reg)
-            {                
+            {
                 --dedect_balance_reg;
-            }            
+            }
         }
     }
 
@@ -402,7 +413,7 @@ void half_driver::zero_cross_tick()
                 dedect_pan = dedect_pulse();
                 if(dedect_pan)
                 {
-                    if(set_power > 199)
+                    if(set_power >= min_set_power)
                     {
                         dedect_cutoff_limit = set_duty_min;
                         rms_power_sum = set_power * set_power * rms_power_num;
@@ -423,16 +434,43 @@ void half_driver::zero_cross_tick()
             break;
         case BURN:
             //--------------------
-
-            //--------------------
             if(++pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;
             }
-            if(set_power > 199)
+            if(set_power >= min_set_power)
             {
                 active_power = set_power;
                 if(!burn())
+                {
+                    stop();
+                }
+            }
+            else if(set_power == 1)
+            {
+                active_power = 0;
+                if(&next)
+                {
+                    if(next.state == BURN)
+                    {
+                        active_power = next.active_power;
+                    }
+                }
+                if(&prev)
+                {
+                    if(prev.state == BURN)
+                    {
+                        active_power = MAX(prev.active_power, active_power);
+                    }
+                }
+                if(active_power >= min_set_power)
+                {
+                    if(!burn())
+                    {
+                        stop();
+                    }
+                }
+                else
                 {
                     stop();
                 }
