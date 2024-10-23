@@ -376,9 +376,9 @@ void half_driver::zero_cross_tick()
                 dedect_pan = dedect_pulse();
                 //---------------------
                 uint32_t temp;
-                if(dedect_current >= active_dedect_limit)
+                if(dedect_pan == false)
                 {
-                    temp = 14 - ((dedect_current - active_dedect_limit) / 3);
+                    temp = 14 - ((dedect_current - dedect_cutoff_limit) / 3);
                     if(temp > 14)
                     {
                         temp = 0;
