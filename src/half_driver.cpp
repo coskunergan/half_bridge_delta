@@ -158,11 +158,7 @@ bool half_driver::burn()
     {
         if(--dedect_balance_count == 0)
         {
-            dedect_balance_count = dedect_balance_num;
-            if(dedect_balance_reg)
-            {
-                --dedect_balance_reg;
-            }
+            dedect_balance_reg = 0;
         }
     }
 
