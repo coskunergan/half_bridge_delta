@@ -15,7 +15,6 @@
 void half_driver::stop()
 {
     gpio_pin_set_dt(&sd_pin_spec, true);
-    duty_sync = false;
     duty = set_duty_min;
     rms_duty = set_duty_min;
     duty_ramp = set_duty_min;
@@ -39,7 +38,6 @@ void half_driver::stop()
         dedect_balance_reg += 3;
     }
     dedect_balance_count = dedect_balance_num;
-    *(uint16_t *)&info &= 0xF0FF;
 }
 
 /*************************************/
@@ -160,17 +158,6 @@ bool half_driver::burn()
     {
         if(--dedect_balance_count == 0)
         {
-            if((*(uint16_t *)&info & 0x0F00) == 0x0F00)
-            {
-                if(set_power < min_set_power)
-                {
-                    return false;// stop
-                }
-            }
-            else
-            {
-                *(uint16_t *)&info |= 0xF00;
-            }
             dedect_balance_count = dedect_balance_num;
             if(dedect_balance_reg)
             {
@@ -260,32 +247,6 @@ bool half_driver::dedect_pulse()
     //     return false;
     // }
     //--------------------------
-
-    if(dedect_current >= active_dedect_limit)
-    {
-        temp = 14 - ((dedect_current - active_dedect_limit) / 3);
-        if(temp > 14)
-        {
-            temp = 0;
-        }
-        *(uint16_t *)&info |= ((temp) << 8);
-    }
-    else
-    {
-        temp = 15;
-    }
-
-    if(&prev && prev.state == BURN)
-    {
-        temp = 0;
-    }
-    if(&next && next.state == BURN)
-    {
-        temp = 0;
-    }
-
-    *(uint16_t *)&info &= 0xF0FF;
-    *(uint16_t *)&info |= ((temp) << 8);
 
     if(dedect_current < dedect_cutoff_limit)
     {
@@ -410,7 +371,34 @@ void half_driver::zero_cross_tick()
             else if(pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;
+                convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);
+                convert_plate_temp_to_power(rms_ntc_plate_val);
                 dedect_pan = dedect_pulse();
+                //---------------------
+                uint32_t temp;
+                if(dedect_current >= active_dedect_limit)
+                {
+                    temp = 14 - ((dedect_current - active_dedect_limit) / 3);
+                    if(temp > 14)
+                    {
+                        temp = 0;
+                    }
+                    if(&prev && prev.state == BURN)
+                    {
+                        temp = 0;
+                    }
+                    if(&next && next.state == BURN)
+                    {
+                        temp = 0;
+                    }
+                }
+                else
+                {
+                    temp = 15;
+                }
+                *(uint16_t *)&info &= 0xF0FF;
+                *(uint16_t *)&info |= ((temp) << 8);
+                //---------------------
                 if(dedect_pan)
                 {
                     if(set_power >= min_set_power)
@@ -446,35 +434,6 @@ void half_driver::zero_cross_tick()
                     stop();
                 }
             }
-            else if(set_power == 1)
-            {
-                active_power = 0;
-                if(&next)
-                {
-                    if(next.state == BURN)
-                    {
-                        active_power = next.active_power;
-                    }
-                }
-                if(&prev)
-                {
-                    if(prev.state == BURN)
-                    {
-                        active_power = MAX(prev.active_power, active_power);
-                    }
-                }
-                if(active_power >= min_set_power)
-                {
-                    if(!burn())
-                    {
-                        stop();
-                    }
-                }
-                else
-                {
-                    stop();
-                }
-            }
             else
             {
                 stop();
@@ -502,8 +461,9 @@ void half_driver::second_tick()
 
 uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 {
-    if(t > 3800)
+    if((t > 3800) || (t < ntc_min_value_num))
     {
+        set_power = 0;
         return 0; //shutdown
     }
     if(t > 3790)
@@ -521,8 +481,9 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
-    if(t > 4000)
+    if((t < ntc_min_value_num) || (t > 4000))
     {
+        set_power = 0;
         return 0; //shutdown
     }
     else if(t > 3800)

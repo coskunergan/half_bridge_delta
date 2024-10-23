@@ -202,7 +202,6 @@ private:
     bool dedect_pan{false};
     bool dedect_sync{false};
     bool empty_dedect{false};
-    bool duty_sync{false};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
@@ -269,6 +268,7 @@ private:
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
     uint16_t stop_loss_next_next_next_dedect;
+    const uint16_t ntc_min_value_num{150};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
