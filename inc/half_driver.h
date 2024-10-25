@@ -118,6 +118,12 @@ public:
             set_power = v;
         }
     }
+    void start_dedect_calibraiton()
+    {
+        set_power = 1;
+        pulse_duty_val = 75;
+        dedect_calibration = true;
+    }    
     inline void set_current_raw(const int16_t &v)
     {
         if(v < 0)// only negative current alternans!
@@ -202,6 +208,9 @@ private:
     bool dedect_pan{false};
     bool dedect_sync{false};
     bool empty_dedect{false};
+    bool dedect_calibration{false};
+    const uint16_t calibrasion_num{10}; // 5 sn
+    uint16_t calibrasion_count{calibrasion_num};
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
@@ -224,7 +233,7 @@ private:
     uint16_t power_ratio;
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
-    uint16_t &period{(uint16_t &)config->base->MOD};
+    uint16_t &period{(uint16_t &)config->base->MOD};    
     const int set_duty_min{50};
     const int set_duty_max{450};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
@@ -235,6 +244,7 @@ private:
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
     const uint16_t start_cutoff_limit_num{200}; // ~2.0sec
+    uint16_t pulse_duty_val{set_duty_min};    
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
@@ -268,6 +278,7 @@ private:
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
     uint16_t stop_loss_next_next_next_dedect;
+    const uint16_t dedect_current_no_pan_num{285};
     const uint16_t ntc_min_value_num{150};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
@@ -275,12 +286,11 @@ private:
     const uint16_t min_set_power{200};
     const uint16_t resonant_period{2760/*2470*/};// 19.45KHz(like delta 2470)
     const uint16_t stable_dedect_power{300};
-    const uint16_t gap_stable_dedect_power{50};
     const uint16_t active_dedect_limit{175/*145*/};//*****
     const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
-    const uint16_t dedect_cutoff_limit_num{110};
+    const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t power_limit_num{100}; // 1sn
     const uint16_t power_low_limit_num{100}; // 1sn
     uint16_t power_limit_count;

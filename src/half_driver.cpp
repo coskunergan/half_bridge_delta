@@ -26,8 +26,10 @@ void half_driver::stop()
     output_power_sum = 0;
     available_power_sum = 0;
     cutoff_limit_count = start_cutoff_limit_num;
-    dedect_current_sum = 250 * 250 * dedect_current_num;
-    current_balance_sum = 250 * 250 * current_balance_num;
+    dedect_current_sum = dedect_current_no_pan_num * dedect_current_no_pan_num * 4;
+    current_balance_sum = 60 * 60 * current_balance_num;
+    current_balance = 60;
+    dedect_current = dedect_current_no_pan_num;
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
@@ -147,7 +149,7 @@ bool half_driver::burn()
 
     if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
     {
-        referance_duty = dedect_cutoff_limit_num + ((available_power - 200) / 6);
+        referance_duty = dedect_cutoff_limit_num + (available_power / 6);
     }
 
     //--------------------------
@@ -272,15 +274,31 @@ void half_driver::zero_cross_tick()
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;
-    if(rms_ntc_igbt_val > 2400)
+    if(*(uint8_t *)&info & 0xF)
     {
-        fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
-        fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
+        if(rms_ntc_igbt_val > 2400)
+        {
+            fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
+            fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
+        }
+        if(rms_ntc_diode_val > 2400)
+        {
+            fan_diode = (rms_ntc_diode_val - 2400) / 53;
+            fan_diode = (fan_diode > 15) ? 15 : fan_diode;
+        }
     }
-    if(rms_ntc_diode_val > 2400)
+    else
     {
-        fan_diode = (rms_ntc_diode_val - 2400) / 53;
-        fan_diode = (fan_diode > 15) ? 15 : fan_diode;
+        if(rms_ntc_igbt_val > 2460)
+        {
+            fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
+            fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
+        }
+        if(rms_ntc_diode_val > 2460)
+        {
+            fan_diode = (rms_ntc_diode_val - 2400) / 53;
+            fan_diode = (fan_diode > 15) ? 15 : fan_diode;
+        }
     }
     *(uint8_t *)&info &= 0xF0;
     *(uint8_t *)&info |= MAX(fan_igbt, fan_diode);
@@ -294,7 +312,6 @@ void half_driver::zero_cross_tick()
             {
                 pulse_dedect_count = 0;
             }
-            duty = set_duty_min;
             if(set_power > 0)
             {
                 stable_wait_count = 0;
@@ -329,6 +346,7 @@ void half_driver::zero_cross_tick()
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
                 duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
+                rms_duty = pulse_duty_val;
             }
             if(++stable_wait_count > stable_wait_num)
             {
@@ -404,6 +422,50 @@ void half_driver::zero_cross_tick()
                         rms_duty_sum = 0;
                         state = BURN;
                     }
+                    calibrasion_count = calibrasion_num;
+                }
+                else if((dedect_calibration == true) && (temp == 0))
+                {
+                    if(calibrasion_count == 0)
+                    {
+                        if(pulse_duty_val <= 15)
+                        {
+                            dedect_calibration = false;
+                        }
+                        else if(dedect_current > dedect_current_no_pan_num)
+                        {
+                            --pulse_duty_val;
+                            --pulse_duty_val;
+                        }
+                        else
+                        {
+                            dedect_calibration = false;
+                        }
+                    }
+                    else
+                    {
+                        if(&prev && prev.state == BURN)
+                        {
+                            calibrasion_count = calibrasion_num;
+                        }
+                        if(&prev.prev && prev.prev.state == BURN)
+                        {
+                            calibrasion_count = calibrasion_num;
+                        }
+                        if(&next && next.state == BURN)
+                        {
+                            calibrasion_count = calibrasion_num;
+                        }
+                        if(&next.next && next.next.state == BURN)
+                        {
+                            calibrasion_count = calibrasion_num;
+                        }
+                        --calibrasion_count;
+                    }
+                }
+                else
+                {
+                    calibrasion_count = calibrasion_num;
                 }
             }
             else if(pulse_dedect_count < pulse_dedect_num - 4)
@@ -413,7 +475,8 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
+                duty = (pulse_duty_val + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
+                rms_duty = pulse_duty_val;
             }
             break;
         case BURN:
