@@ -148,9 +148,13 @@ bool half_driver::burn()
     }
 
     if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
-    {
-        referance_duty = dedect_cutoff_limit_num + (available_power / 6);
+    {        
+        referance_duty = (((available_power - 200) * 18) / 100) + 168; // normal duty nin % 20 altı 
     }
+
+    dedect_cutoff_limit = (referance_duty * 8) / 10; //  + %20 daha eksiltilir
+
+    dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
     //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
@@ -184,13 +188,7 @@ bool half_driver::burn()
         {
             --cutoff_limit_count;
         }
-        else
-        {
-            dedect_cutoff_limit = (referance_duty * 8) / 10; // %20
-        }
     }
-
-    dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
     duty = (uint16_t)temp_duty;
 
@@ -477,6 +475,7 @@ void half_driver::zero_cross_tick()
             {
                 duty = (pulse_duty_val + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
                 rms_duty = pulse_duty_val;
+                //rms_duty = current_balance;
             }
             break;
         case BURN:

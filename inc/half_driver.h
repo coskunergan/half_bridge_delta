@@ -121,7 +121,7 @@ public:
     void start_dedect_calibraiton()
     {
         set_power = 1;
-        pulse_duty_val = 75;
+        pulse_duty_val = 80;
         dedect_calibration = true;
     }    
     inline void set_current_raw(const int16_t &v)
@@ -299,6 +299,6 @@ private:
     uint16_t stable_wait_count{stable_wait_num};
     uint16_t dedect_balance_reg{0};
     uint16_t dedect_current_min{0};
-    const uint16_t dedect_balance_num{300}; // ~3sn
+    const uint16_t dedect_balance_num{1000}; // ~10sn
     uint16_t dedect_balance_count{0};
 };
