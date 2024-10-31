@@ -87,7 +87,7 @@ bool half_driver::burn()
 
     output_power = rms_power;
 
-    /*Signal_State_t duty_state = */get_duty_state();
+    get_duty_state();
 
     //--------------------------
     referance_ratio = 9999;
@@ -105,7 +105,7 @@ bool half_driver::burn()
                     referance_duty = next.rms_duty;
                 }
             }
-            if((&next.next) && (next.next.state == BURN) && (next.next.active_power == active_power))
+            /*if((&next.next) && (next.next.state == BURN) && (next.next.active_power == active_power))
             {
                 if((next.next.rms_duty != next.next.set_duty_max) && (next.next.available_power > (next.next.rms_power / 20) * 19))
                 {
@@ -116,7 +116,7 @@ bool half_driver::burn()
                         referance_duty = next.next.rms_duty;
                     }
                 }
-            }
+            }*/
         }
     }
     if(&prev)
@@ -132,7 +132,7 @@ bool half_driver::burn()
                     referance_duty = prev.rms_duty;
                 }
             }
-            if((&prev.prev) && (prev.prev.state == BURN) && (prev.prev.active_power == active_power))
+            /*if((&prev.prev) && (prev.prev.state == BURN) && (prev.prev.active_power == active_power))
             {
                 if((prev.prev.rms_duty != prev.prev.set_duty_max) && (prev.prev.available_power > (prev.prev.rms_power / 20) * 19))
                 {
@@ -143,16 +143,18 @@ bool half_driver::burn()
                         referance_duty = prev.prev.rms_duty;
                     }
                 }
-            }
+            }*/
         }
     }
 
     if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
-    {        
-        referance_duty = (((available_power - 200) * 18) / 100) + 168; // normal duty nin % 20 altı 
+    {
+        dedect_cutoff_limit = (((available_power - 200) * 15) / 100) + 168; // normal duty nin % 30 altı
     }
-
-    dedect_cutoff_limit = (referance_duty * 8) / 10; //  + %20 daha eksiltilir
+    else
+    {
+        dedect_cutoff_limit = (referance_duty * 7) / 10; //   %30 eksiltilir
+    }
 
     dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
@@ -160,7 +162,7 @@ bool half_driver::burn()
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
     //--------------------------
 
-    if(dedect_balance_count)// per:~3sec
+    if(dedect_balance_count)// per:~10sec
     {
         if(--dedect_balance_count == 0)
         {
@@ -219,14 +221,28 @@ bool half_driver::dedect_pulse()
         if(dedect_current_min > dedect_current)
         {
             dedect_current_min = dedect_current;
+            dedect_balance_count = dedect_balance_num;
         }
         else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
-            --dedect_balance_reg;
-            if(dedect_balance_reg > 1)
+            if(dedect_balance_count)// per:~3.33sec
             {
-                dedect_balance_reg -= 2;
+                if(--dedect_balance_count > 1)
+                {
+                    dedect_balance_count -= 2;
+                }
             }
+            else
+            {
+                if(--dedect_balance_reg > 1)
+                {
+                    dedect_balance_reg -= 2;
+                }
+            }
+        }
+        else
+        {
+            dedect_balance_count = dedect_balance_num;
         }
     }
     //--------------------------
@@ -415,6 +431,7 @@ void half_driver::zero_cross_tick()
                 {
                     if(set_power >= min_set_power)
                     {
+                        dedect_balance_count = dedect_balance_num;
                         dedect_cutoff_limit = set_duty_min;
                         rms_power_sum = set_power * set_power * rms_power_num;
                         rms_duty_sum = 0;
