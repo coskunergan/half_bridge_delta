@@ -225,16 +225,16 @@ namespace namespace_management
                         mng->ch_d.set_ntc_plate_raw(val);
                         break;
                     case adc_current_a:
-                        mng->ch_a.set_current_raw(val - 2048);
+                        mng->ch_a.set_current_raw(val);
                         break;
                     case adc_current_b:
-                        mng->ch_b.set_current_raw(val - 2048);
+                        mng->ch_b.set_current_raw(val);
                         break;
                     case adc_current_c:
-                        mng->ch_c.set_current_raw(val - 2048);
+                        mng->ch_c.set_current_raw(val);
                         break;
                     case adc_current_d:
-                        mng->ch_d.set_current_raw(val - 2048);
+                        mng->ch_d.set_current_raw(val);
                         break;
                     case adc_ntc_diode:
                         mng->ch_a.set_ntc_diode_raw(val);
@@ -394,7 +394,7 @@ namespace namespace_management
 
                 if(relay_state)
                 {
-                    duty_relay = modbus_regs.resonant_b / 4;
+                    duty_relay = 1000/*modbus_regs.resonant_b / 4*/;
                 }
                 else
                 {

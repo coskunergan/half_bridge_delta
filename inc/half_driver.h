@@ -17,6 +17,7 @@
 #include "math.h"
 
 #define CONVERT_VOLTAGE(u)    ((u * 100) / 428)
+#define POWER_COEFF   275
 
 typedef enum
 {
@@ -89,7 +90,7 @@ public:
     }
     inline uint16_t get_duty()
     {
-        return duty;
+        return rms_duty;
     }
     inline uint16_t get_power()
     {
@@ -126,10 +127,22 @@ public:
     }
     inline void set_current_raw(const int16_t &v)
     {
-        if(v < 0)// only negative current alternans!
+        if(2048 > v)
         {
-            rms_current_sum -= rms_current_sum / rms_curr_sample_num;
-            rms_current_sum += (v * v);
+            rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
+            rms_neg_current_sum += (v * v);
+        }
+        else if(2048 < v)
+        {
+            rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
+            rms_pos_current_sum += (v * v);
+        }
+        else
+        {
+            rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
+            rms_neg_current_sum += (v * v);
+            rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
+            rms_pos_current_sum += (v * v);
         }
     }
     inline uint16_t get_current_raw()
@@ -243,7 +256,10 @@ private:
     const uint16_t cutoff_limit_num{10}; // ~10mSec
     const uint16_t start_cutoff_limit_num{200}; // ~2.0sec
     uint16_t pulse_duty_val{set_duty_min};
-    uint64_t rms_current_sum{0};
+    uint64_t rms_neg_current_sum{0};
+    uint32_t rms_neg_current_val{0};
+    uint64_t rms_pos_current_sum{0};
+    uint32_t rms_pos_current_val{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};

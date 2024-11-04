@@ -17,6 +17,7 @@ void half_driver::stop()
     gpio_pin_set_dt(&sd_pin_spec, true);
     duty = set_duty_min;
     rms_duty = set_duty_min;
+    rms_duty_sum = set_duty_min * set_duty_min * rms_duty_num;
     duty_ramp = set_duty_min;
     pi_pwm.clear();
     active_power = 0;
@@ -191,11 +192,7 @@ bool half_driver::burn()
 
 bool half_driver::dedect_pulse()
 {
-    current_balance = (current_balance == 0) ? 1 : current_balance;
-    current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
-
-    uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : 0;
-
+    uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : rms_current_val;
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
     dedect_current_sum += temp * temp;
     dedect_current = (dedect_current == 0) ? 1 : dedect_current;
@@ -265,10 +262,16 @@ bool half_driver::dedect_pulse()
 
 void half_driver::zero_cross_tick()
 {
-    rms_current_val = (rms_current_val == 0) ? 1 : rms_current_val;
-    rms_current_val = (rms_current_val + ((rms_current_sum / rms_curr_sample_num) / rms_current_val)) / 2;
+    rms_neg_current_val = (rms_neg_current_val == 0) ? 1 : rms_neg_current_val;
+    rms_neg_current_val = (rms_neg_current_val + ((rms_neg_current_sum / rms_curr_sample_num) / rms_neg_current_val)) / 2;
+
+    rms_pos_current_val = (rms_pos_current_val == 0) ? 1 : rms_pos_current_val;
+    rms_pos_current_val = (rms_pos_current_val + ((rms_pos_current_sum / rms_curr_sample_num) / rms_pos_current_val)) / 2;
+
+    rms_current_val = (rms_pos_current_val > rms_neg_current_val) ? (rms_pos_current_val - rms_neg_current_val) : 0;
+
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
-    temp /= 89;// convert power
+    temp /= POWER_COEFF;// convert power
 
     rms_power_sum -= rms_power_sum / rms_power_num;
     rms_power_sum += temp * temp;
@@ -357,6 +360,8 @@ void half_driver::zero_cross_tick()
             {
                 current_balance_sum -= current_balance_sum / current_balance_num;
                 current_balance_sum += rms_current_val * rms_current_val;
+                current_balance = (current_balance == 0) ? 1 : current_balance;
+                current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
@@ -485,12 +490,13 @@ void half_driver::zero_cross_tick()
             {
                 current_balance_sum -= current_balance_sum / current_balance_num;
                 current_balance_sum += rms_current_val * rms_current_val;
+                current_balance = (current_balance == 0) ? 1 : current_balance;
+                current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
                 duty = (pulse_duty_val + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
                 rms_duty = pulse_duty_val;
-                //rms_duty = current_balance;
             }
             break;
         case BURN:
