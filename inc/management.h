@@ -298,7 +298,11 @@ namespace namespace_management
 
             while(1)
             {
+#ifdef TEST_CODE
+                (void)modbus.mb_read_cv().try_wait_for(lk, 10ms);
+#else
                 (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
+#endif
 
                 modbus_regs.plate_temp_a = mng->ch_a.get_ntc_plate_raw();
                 modbus_regs.plate_temp_b = mng->ch_b.get_ntc_plate_raw();
@@ -334,24 +338,24 @@ namespace namespace_management
                 modbus_regs.igbt_temp_b = mng->ch_a.get_ntc_igbt_raw();
 
                 //-------- igbt temp ------
-
+#ifndef TEST_CODE
                 modbus_regs.info_flags_a.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_a.igbt_high_temp;
                 modbus_regs.info_flags_b.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_b.igbt_high_temp;
                 modbus_regs.info_flags_c.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_c.igbt_high_temp;
                 modbus_regs.info_flags_d.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_d.igbt_high_temp;
-
+#endif
                 modbus_regs.set_power_a = (modbus_regs.info_flags_a.igbt_high_temp) ? 0 : modbus_regs.set_power_a;
                 modbus_regs.set_power_b = (modbus_regs.info_flags_b.igbt_high_temp) ? 0 : modbus_regs.set_power_b;
                 modbus_regs.set_power_c = (modbus_regs.info_flags_c.igbt_high_temp) ? 0 : modbus_regs.set_power_c;
                 modbus_regs.set_power_d = (modbus_regs.info_flags_d.igbt_high_temp) ? 0 : modbus_regs.set_power_d;
 
                 //------- plate temp --------
-
+#ifndef TEST_CODE
                 modbus_regs.info_flags_a.plate_high_temp = (modbus_regs.plate_temp_a > 4000) ? true : (modbus_regs.plate_temp_a < 3000) ? false : modbus_regs.info_flags_a.plate_high_temp;
                 modbus_regs.info_flags_b.plate_high_temp = (modbus_regs.plate_temp_b > 4000) ? true : (modbus_regs.plate_temp_b < 3000) ? false : modbus_regs.info_flags_b.plate_high_temp;
                 modbus_regs.info_flags_c.plate_high_temp = (modbus_regs.plate_temp_c > 4000) ? true : (modbus_regs.plate_temp_c < 3000) ? false : modbus_regs.info_flags_c.plate_high_temp;
                 modbus_regs.info_flags_d.plate_high_temp = (modbus_regs.plate_temp_d > 4000) ? true : (modbus_regs.plate_temp_d < 3000) ? false : modbus_regs.info_flags_d.plate_high_temp;
-
+#endif
                 modbus_regs.set_power_a = (modbus_regs.info_flags_a.plate_high_temp) ? 0 : modbus_regs.set_power_a;
                 modbus_regs.set_power_b = (modbus_regs.info_flags_b.plate_high_temp) ? 0 : modbus_regs.set_power_b;
                 modbus_regs.set_power_c = (modbus_regs.info_flags_c.plate_high_temp) ? 0 : modbus_regs.set_power_c;
@@ -370,7 +374,7 @@ namespace namespace_management
                 fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_c & 0xF);
                 fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_d & 0xF);
                 mng->fan.fan_speed(fan_speed);
-
+#ifndef TEST_CODE
                 if(mng->fan.get_fan_error())
                 {
                     *(uint8_t *)&modbus_regs.info_flags_a &= 0xF;
@@ -386,6 +390,7 @@ namespace namespace_management
                     modbus_regs.set_power_c = 0;
                     modbus_regs.set_power_d = 0;
                 }
+#endif
 
                 if(relay_state)
                 {
@@ -464,7 +469,9 @@ namespace namespace_management
                 mng->ch_c.set_total_power(total_power);
                 mng->ch_d.set_total_power(total_power);
 
-                //k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
+#ifdef TEST_CODE
+                k_work_submit(&work_zero_cross);// TEST ************ !!!!! ***
+#endif
 
                 iwdt_count |= IWDT_MODBUS_NUMBER;
             }

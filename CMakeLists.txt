@@ -10,4 +10,6 @@ FILE(GLOB app_sources src/*.cpp
                         )
 target_sources(app PRIVATE ${app_sources})
 
+# target_compile_definitions(app PRIVATE TEST_CODE)
+
 include_directories(inc)

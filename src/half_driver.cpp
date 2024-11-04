@@ -20,10 +20,8 @@ void half_driver::stop()
     duty_ramp = set_duty_min;
     pi_pwm.clear();
     active_power = 0;
-    output_power = 0;
     available_power = 0;
     dedect_cutoff_limit = 0;
-    output_power_sum = 0;
     available_power_sum = 0;
     cutoff_limit_count = start_cutoff_limit_num;
     dedect_current_sum = dedect_current_no_pan_num * dedect_current_no_pan_num * 4;
@@ -73,19 +71,11 @@ bool half_driver::burn()
     uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
     available_power = (avb_power_igbt < available_power) ? avb_power_igbt : available_power;
     available_power = (avb_power_plate < available_power) ? avb_power_plate : available_power;
-    uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
+
     if(available_power == 0)
     {
         return false;
     }
-    output_power = temp / 89;// convert power
-
-    rms_power_sum -= rms_power_sum / rms_power_num;
-    rms_power_sum += output_power * output_power;
-    rms_power = (rms_power == 0) ? 1 : rms_power;
-    rms_power = (rms_power + ((rms_power_sum / rms_power_num) / rms_power)) / 2;
-
-    output_power = rms_power;
 
     get_duty_state();
 
@@ -159,7 +149,7 @@ bool half_driver::burn()
     dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
     //--------------------------
-    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, output_power);
+    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, rms_power);
     //--------------------------
 
     if(dedect_balance_count)// per:~10sec
@@ -170,7 +160,7 @@ bool half_driver::burn()
         }
     }
 
-    if((temp_duty < dedect_cutoff_limit) /*|| (duty == set_duty_max)*/)
+    if((temp_duty < dedect_cutoff_limit) || (rms_power < (available_power / 10) * 7)) // %30
     {
         if(cutoff_limit_count)
         {
@@ -264,7 +254,11 @@ bool half_driver::dedect_pulse()
     {
         return true;
     }
+#ifdef TEST_CODE
+    return true;
+#else
     return false;
+#endif
 }
 
 /*************************************/
@@ -273,6 +267,13 @@ void half_driver::zero_cross_tick()
 {
     rms_current_val = (rms_current_val == 0) ? 1 : rms_current_val;
     rms_current_val = (rms_current_val + ((rms_current_sum / rms_curr_sample_num) / rms_current_val)) / 2;
+    uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
+    temp /= 89;// convert power
+
+    rms_power_sum -= rms_power_sum / rms_power_num;
+    rms_power_sum += temp * temp;
+    rms_power = (rms_power == 0) ? 1 : rms_power;
+    rms_power = (rms_power + ((rms_power_sum / rms_power_num) / rms_power)) / 2;
 
     rms_input_volt_val = (rms_input_volt_val == 0) ? 1 : rms_input_volt_val;
     rms_input_volt_val = (rms_input_volt_val + ((rms_input_volt_sum / rms_input_volt_sample_num) / rms_input_volt_val)) / 2;
@@ -432,9 +433,6 @@ void half_driver::zero_cross_tick()
                     if(set_power >= min_set_power)
                     {
                         dedect_balance_count = dedect_balance_num;
-                        dedect_cutoff_limit = set_duty_min;
-                        rms_power_sum = set_power * set_power * rms_power_num;
-                        rms_duty_sum = 0;
                         state = BURN;
                     }
                     calibrasion_count = calibrasion_num;
@@ -556,6 +554,7 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
+#ifndef TEST_CODE
     if((t < ntc_min_value_num) || (t > 4000))
     {
         set_power = 0;
@@ -565,6 +564,7 @@ uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
     {
         return max_set_power - ((t - 3800) * 5);
     }
+#endif
     return max_set_power;
 }
 

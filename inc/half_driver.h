@@ -89,11 +89,11 @@ public:
     }
     inline uint16_t get_duty()
     {
-        return rms_duty;
+        return duty;
     }
     inline uint16_t get_power()
     {
-        return output_power;
+        return (state == BURN) ? rms_power : 0;
     }
     inline uint16_t get_freq()//Hz
     {
@@ -123,7 +123,7 @@ public:
         set_power = 1;
         pulse_duty_val = 80;
         dedect_calibration = true;
-    }    
+    }
     inline void set_current_raw(const int16_t &v)
     {
         if(v < 0)// only negative current alternans!
@@ -214,11 +214,9 @@ private:
     uint16_t current;
     uint16_t voltage;
     uint16_t frequency;
-    uint16_t output_power;
     uint16_t rms_power;
     uint32_t rms_power_sum;
     const uint32_t rms_power_num{32};
-    uint16_t output_power_sum;
     uint16_t set_power;
     uint16_t active_power;
     uint16_t duty_ramp;
@@ -233,10 +231,10 @@ private:
     uint16_t power_ratio;
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
-    uint16_t &period{(uint16_t &)config->base->MOD};    
+    uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
-    const int set_duty_max{450};
-    pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
+    const int set_duty_max{400};
+    pi_controller pi_pwm{16, 384, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{16};
@@ -244,7 +242,7 @@ private:
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
     const uint16_t start_cutoff_limit_num{200}; // ~2.0sec
-    uint16_t pulse_duty_val{set_duty_min};    
+    uint16_t pulse_duty_val{set_duty_min};
     uint64_t rms_current_sum{0};
     uint32_t rms_current_val{0};
     uint32_t rms_input_volt_sum;
