@@ -418,24 +418,16 @@ namespace namespace_management
                 //     modbus_regs.set_power_d += 2;
                 // }
 
-                if(modbus_regs.set_power_a == 123)
+                if(modbus_regs.set_power_e == 123)
                 {
+                    modbus_regs.set_power_e = 0;
                     modbus_regs.set_power_a = 1;
-                    mng->ch_a.start_dedect_calibraiton();
-                }
-                if(modbus_regs.set_power_b == 123)
-                {
                     modbus_regs.set_power_b = 1;
-                    mng->ch_b.start_dedect_calibraiton();
-                }
-                if(modbus_regs.set_power_c == 123)
-                {
                     modbus_regs.set_power_c = 1;
-                    mng->ch_c.start_dedect_calibraiton();
-                }
-                if(modbus_regs.set_power_d == 123)
-                {
                     modbus_regs.set_power_d = 1;
+                    mng->ch_a.start_dedect_calibraiton();
+                    mng->ch_b.start_dedect_calibraiton();
+                    mng->ch_c.start_dedect_calibraiton();
                     mng->ch_d.start_dedect_calibraiton();
                 }
 

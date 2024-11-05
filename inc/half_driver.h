@@ -121,8 +121,13 @@ public:
     }
     void start_dedect_calibraiton()
     {
-        set_power = 1;
-        pulse_duty_val = 80;
+        rms_duty = 123;
+        pulse_duty_val = set_duty_min;
+        smooth_dedect_val = 0;
+        dedect_balance_reg = 0;
+        smooth_dedect_sum = 0;
+        smooth_dedect_count = 0;
+        calibrasion_count = (set_power == 0) ? 40 : 20; // 20sn  / 10sn
         dedect_calibration = true;
     }
     inline void set_current_raw(const int16_t &v)
@@ -292,7 +297,7 @@ private:
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
     uint16_t stop_loss_next_next_next_dedect;
-    const uint16_t dedect_current_no_pan_num{285};
+    const uint16_t dedect_current_no_pan_num{200};
     const uint16_t ntc_min_value_num{150};
     const uint16_t current_balance_num{32};
     const uint16_t dedect_current_num{4};
@@ -300,14 +305,16 @@ private:
     const uint16_t min_set_power{200};
     const uint16_t resonant_period{2760/*2470*/};// 19.45KHz(like delta 2470)
     const uint16_t stable_dedect_power{300};
-    const uint16_t active_dedect_limit{175/*145*/};//*****
     const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
-    const uint16_t power_limit_num{100}; // 1sn
-    const uint16_t power_low_limit_num{100}; // 1sn
-    uint16_t power_limit_count;
+    const uint16_t smooth_dedect_num{24};
+    uint16_t active_dedect_limit{(dedect_current_no_pan_num * 6) / 10};//%60
+    uint32_t smooth_dedect_sum{0};
+    uint16_t smooth_dedect_count{0};
+    uint16_t smooth_dedect_val;
+    uint16_t smooth_dedect_avg;
     uint16_t power_low_limit_count;
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
