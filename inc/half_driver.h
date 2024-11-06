@@ -92,9 +92,17 @@ public:
     {
         return rms_duty;
     }
+    inline uint16_t &get_pulse_duty_reg()
+    {
+        return pulse_duty_val;
+    }
     inline uint16_t get_power()
     {
         return (state == BURN) ? rms_power : 0;
+    }
+    inline uint16_t &get_dedect_limit_reg()
+    {
+        return active_dedect_limit;
     }
     inline uint16_t get_freq()//Hz
     {
@@ -128,6 +136,7 @@ public:
         smooth_dedect_sum = 0;
         smooth_dedect_count = 0;
         calibrasion_count = (set_power == 0) ? 40 : 20; // 20sn  / 10sn
+        set_power = 1;
         dedect_calibration = true;
     }
     inline void set_current_raw(const int16_t &v)
@@ -310,6 +319,7 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
+    const uint16_t max_pulse_duty{90};
     uint16_t active_dedect_limit{(dedect_current_no_pan_num * 6) / 10};//%60
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};

@@ -2,6 +2,15 @@
 #include "twr_ke18f.dtsi"
 
 / {
+	eeprom1: eeprom1 {
+		status = "okay";
+		compatible = "zephyr,emu-eeprom";
+		size = <DT_SIZE_K(1)>;
+		pagesize = <DT_SIZE_K(8)>;
+		partition = <&eepromemu_partition>;
+		rambuf;
+	};
+
 	aliases {
 		led0 = &led0;
 		fan = &fan;
@@ -17,6 +26,7 @@
 		pwm-sd3 = &pwmsd3;		
 		pwm-sd4 = &pwmsd4;
 		watchdog0 = &wdog;
+		eeprom-1 = &eeprom1;
 	};	
 
 	leds {
@@ -89,6 +99,19 @@
 	};				
 };	
 
+&flash0 {
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		eepromemu_partition: partition@3E000 {
+			label = "eeprom-emu";
+			reg = <0x3E000 DT_SIZE_K(8)>;
+		};		
+	};
+};
 
 &lpuart0 {
 	pinctrl-0 = <&lpuart0_default>;

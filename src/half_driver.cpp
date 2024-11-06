@@ -32,7 +32,7 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
-    if(dedect_balance_reg < (active_dedect_limit / 2))
+    if((dedect_balance_reg < (active_dedect_limit / 2)) && (set_power >= min_set_power))
     {
         dedect_balance_reg += 3;
     }
@@ -324,12 +324,17 @@ void half_driver::zero_cross_tick()
         default:
         case IDLE:
             duty = set_duty_min;
+            if(dedect_calibration == false)
+            {
+                rms_duty = pulse_duty_val;
+            }
             if(++pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;
             }
             if(set_power > 0)
             {
+                pulse_duty_val %= max_pulse_duty;
                 stable_wait_count = 0;
                 state = STABLE_WAIT;
             }
@@ -444,7 +449,7 @@ void half_driver::zero_cross_tick()
                             if(++smooth_dedect_count > smooth_dedect_num)
                             {
                                 smooth_dedect_val = smooth_dedect_sum / smooth_dedect_num; // ~12sn
-                                pulse_duty_val = 90;
+                                pulse_duty_val = max_pulse_duty;
                                 calibrasion_count = 5; // delay 2 sec
                             }
                         }

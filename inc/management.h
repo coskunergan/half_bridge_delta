@@ -14,6 +14,7 @@
 #include <zephyr/drivers/pwm.h>
 #include <fsl_ftm.h>
 #include <zephyr/drivers/watchdog.h>
+#include <zephyr/drivers/eeprom.h>
 
 #include <zpp.hpp>
 #include <zpp/timer.hpp>
@@ -32,6 +33,11 @@
 #define IWDT_ZERO_CROSS_NUMBER  2
 #define IWDT_MODBUS_NUMBER      4
 #define IWDT_CHECK_NUMBER ( IWDT_ADC_NUMBER + IWDT_ZERO_CROSS_NUMBER + IWDT_MODBUS_NUMBER )
+#define EEPROM_CH_A_DUTY_ID     10
+#define EEPROM_CH_B_DUTY_ID     20
+#define EEPROM_CH_C_DUTY_ID     30
+#define EEPROM_CH_D_DUTY_ID     40
+#define EEPROM_DEDECT_LIMIT_ID  50
 
 namespace namespace_management
 {
@@ -51,6 +57,7 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
     static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
+    static const struct device *eeprom = DEVICE_DT_GET(DT_ALIAS(eeprom_1));
     const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_relay.dev->config;
     uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[pwm_relay.channel].CnV;
     const size_t auto_system_off_count{5};
@@ -197,6 +204,28 @@ namespace namespace_management
         {
             mutex mb_mutex;
             unique_lock lk(mb_mutex);
+            bool calibration_done[4] = {true, true, true, true};
+            uint16_t &pulse_duty_a = mng->ch_a.get_pulse_duty_reg();
+            uint16_t &pulse_duty_b = mng->ch_b.get_pulse_duty_reg();
+            uint16_t &pulse_duty_c = mng->ch_c.get_pulse_duty_reg();
+            uint16_t &pulse_duty_d = mng->ch_d.get_pulse_duty_reg();
+            uint16_t &dedect_lim_a = mng->ch_a.get_dedect_limit_reg();
+            uint16_t &dedect_lim_b = mng->ch_b.get_dedect_limit_reg();
+            uint16_t &dedect_lim_c = mng->ch_c.get_dedect_limit_reg();
+            uint16_t &dedect_lim_d = mng->ch_d.get_dedect_limit_reg();
+            uint16_t temp;
+            eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_ID, &temp, sizeof(temp));
+            if(temp > 60 && temp < 300)
+            {
+                dedect_lim_a = temp;
+                dedect_lim_b = temp;
+                dedect_lim_c = temp;
+                dedect_lim_d = temp;
+                eeprom_read(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
+                eeprom_read(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
+                eeprom_read(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
+                eeprom_read(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
+            }
 
             gpio_pin_configure_dt(&phase, GPIO_INPUT);
             gpio_pin_interrupt_configure_dt(&phase, GPIO_INT_EDGE_BOTH);
@@ -420,15 +449,50 @@ namespace namespace_management
 
                 if(modbus_regs.set_power_e == 123)
                 {
-                    modbus_regs.set_power_e = 0;
+                    modbus_regs.set_power_e = 4;
                     modbus_regs.set_power_a = 1;
                     modbus_regs.set_power_b = 1;
                     modbus_regs.set_power_c = 1;
                     modbus_regs.set_power_d = 1;
+                    calibration_done[0] = false;
+                    calibration_done[1] = false;
+                    calibration_done[2] = false;
+                    calibration_done[3] = false;
                     mng->ch_a.start_dedect_calibraiton();
                     mng->ch_b.start_dedect_calibraiton();
                     mng->ch_c.start_dedect_calibraiton();
                     mng->ch_d.start_dedect_calibraiton();
+                }
+                else if(modbus_regs.set_power_e > 0)
+                {
+                    if(mng->ch_a.get_duty() < 123 && calibration_done[0] == false)
+                    {
+                        calibration_done[0] = true;
+                        --modbus_regs.set_power_e;
+                        eeprom_write(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
+                    }
+                    if(mng->ch_b.get_duty() < 123 && calibration_done[1] == false)
+                    {
+                        calibration_done[1] = true;
+                        --modbus_regs.set_power_e;
+                        eeprom_write(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
+                    }
+                    if(mng->ch_c.get_duty() < 123 && calibration_done[2] == false)
+                    {
+                        calibration_done[2] = true;
+                        --modbus_regs.set_power_e;
+                        eeprom_write(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
+                    }
+                    if(mng->ch_d.get_duty() < 123 && calibration_done[3] == false)
+                    {
+                        calibration_done[3] = true;
+                        --modbus_regs.set_power_e;
+                        eeprom_write(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
+                    }
+                    if(modbus_regs.set_power_e == 0)
+                    {
+                        eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_ID, &dedect_lim_d, sizeof(dedect_lim_d));
+                    }
                 }
 
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);
