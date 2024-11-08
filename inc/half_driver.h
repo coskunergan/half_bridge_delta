@@ -319,7 +319,7 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
-    const uint16_t max_pulse_duty{90};
+    const uint16_t max_pulse_duty{99};
     uint16_t active_dedect_limit{(dedect_current_no_pan_num * 6) / 10};//%60
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};

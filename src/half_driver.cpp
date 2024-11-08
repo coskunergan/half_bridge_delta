@@ -334,7 +334,7 @@ void half_driver::zero_cross_tick()
             }
             if(set_power > 0)
             {
-                pulse_duty_val %= max_pulse_duty;
+                pulse_duty_val %= max_pulse_duty + 1;
                 stable_wait_count = 0;
                 state = STABLE_WAIT;
             }
@@ -451,6 +451,7 @@ void half_driver::zero_cross_tick()
                                 smooth_dedect_val = smooth_dedect_sum / smooth_dedect_num; // ~12sn
                                 pulse_duty_val = max_pulse_duty;
                                 calibrasion_count = 5; // delay 2 sec
+                                smooth_dedect_count = 0;
                             }
                         }
                         else
@@ -514,8 +515,9 @@ void half_driver::zero_cross_tick()
                                 else if(dedect_current > smooth_dedect_avg)
                                 {
                                     --pulse_duty_val;
+                                    smooth_dedect_count = 0;
                                 }
-                                else
+                                else if(++smooth_dedect_count > 3)
                                 {
                                     dedect_calibration = false;
                                 }
@@ -525,22 +527,6 @@ void half_driver::zero_cross_tick()
                     }
                     else
                     {
-                        if(&prev && prev.state == BURN)
-                        {
-                            calibrasion_count = calibrasion_num;
-                        }
-                        if(&prev.prev && prev.prev.state == BURN)
-                        {
-                            calibrasion_count = calibrasion_num;
-                        }
-                        if(&next && next.state == BURN)
-                        {
-                            calibrasion_count = calibrasion_num;
-                        }
-                        if(&next.next && next.next.state == BURN)
-                        {
-                            calibrasion_count = calibrasion_num;
-                        }
                         --calibrasion_count;
                     }
                 }
