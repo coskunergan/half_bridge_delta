@@ -9,7 +9,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/drivers/gpio.h>
 
-#define DRV_VERSION 534
+#define DRV_VERSION 535
 
 #include "management.h"
 

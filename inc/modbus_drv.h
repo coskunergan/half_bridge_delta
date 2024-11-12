@@ -143,6 +143,7 @@ namespace device_modbus_drv
     {
         .coil_rd = nullptr,
         .coil_wr = nullptr,
+        .input_reg_rd = holding_reg_rd,
         .holding_reg_rd = holding_reg_rd,
         .holding_reg_wr = holding_reg_wr,
     };

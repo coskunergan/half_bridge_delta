@@ -449,7 +449,7 @@ namespace namespace_management
 
                 if(modbus_regs.set_power_e == 123)
                 {
-                    modbus_regs.set_power_e = 4;
+                    modbus_regs.set_power_e = 0;
                     modbus_regs.set_power_a = 1;
                     modbus_regs.set_power_b = 1;
                     modbus_regs.set_power_c = 1;
@@ -463,36 +463,27 @@ namespace namespace_management
                     mng->ch_c.start_dedect_calibraiton();
                     mng->ch_d.start_dedect_calibraiton();
                 }
-                else if(modbus_regs.set_power_e > 0)
+
+                if(calibration_done[0] == false && mng->ch_a.get_duty() < 123)
                 {
-                    if(mng->ch_a.get_duty() < 123 && calibration_done[0] == false)
-                    {
-                        calibration_done[0] = true;
-                        --modbus_regs.set_power_e;
-                        eeprom_write(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
-                    }
-                    if(mng->ch_b.get_duty() < 123 && calibration_done[1] == false)
-                    {
-                        calibration_done[1] = true;
-                        --modbus_regs.set_power_e;
-                        eeprom_write(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
-                    }
-                    if(mng->ch_c.get_duty() < 123 && calibration_done[2] == false)
-                    {
-                        calibration_done[2] = true;
-                        --modbus_regs.set_power_e;
-                        eeprom_write(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
-                    }
-                    if(mng->ch_d.get_duty() < 123 && calibration_done[3] == false)
-                    {
-                        calibration_done[3] = true;
-                        --modbus_regs.set_power_e;
-                        eeprom_write(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
-                    }
-                    if(modbus_regs.set_power_e == 0)
-                    {
-                        eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_ID, &dedect_lim_d, sizeof(dedect_lim_d));
-                    }
+                    calibration_done[0] = true;
+                    eeprom_write(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
+                }
+                if(calibration_done[1] == false && mng->ch_b.get_duty() < 123)
+                {
+                    calibration_done[1] = true;
+                    eeprom_write(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
+                }
+                if(calibration_done[2] == false && mng->ch_c.get_duty() < 123)
+                {
+                    calibration_done[2] = true;
+                    eeprom_write(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
+                }
+                if(calibration_done[3] == false && mng->ch_d.get_duty() < 123)
+                {
+                    calibration_done[3] = true;                    
+                    eeprom_write(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
+                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_ID, &dedect_lim_d, sizeof(dedect_lim_d));
                 }
 
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);
