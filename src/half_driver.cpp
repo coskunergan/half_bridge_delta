@@ -148,7 +148,7 @@ bool half_driver::burn()
     dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
 
     //--------------------------
-    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, rms_power);
+    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
 
     if(dedect_balance_count)// per:~10sec
@@ -270,6 +270,8 @@ void half_driver::zero_cross_tick()
 
     uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
     temp /= POWER_COEFF;// convert power
+
+    instant_power = temp;
 
     rms_power_sum -= rms_power_sum / rms_power_num;
     rms_power_sum += temp * temp;

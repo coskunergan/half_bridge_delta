@@ -113,17 +113,6 @@
 	};
 };
 
-&lpuart0 {
-	pinctrl-0 = <&lpuart0_default>;
-	pinctrl-names = "default";
-	status = "okay";
-	modbus0 {
-		compatible = "zephyr,modbus-serial";
-		status = "okay";
-		de-gpios = <&gpiod 5 GPIO_ACTIVE_LOW>;	
-	};	
-};
-
 &adc0 {
 	#address-cells = <1>;
 	#size-cells = <0>;

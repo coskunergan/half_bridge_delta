@@ -66,6 +66,15 @@
 			slew-rate = "slow";
 		};
 	};
+
+	lpuart0_pins: lpuart0_pins {
+		group0 {
+			pinmux = <LPUART0_RX_PTA11>,
+				<LPUART0_TX_PTA10>;
+			drive-strength = "low";
+			slew-rate = "slow";
+		};
+	};	
 };
 
 &adc0 {
@@ -125,7 +134,27 @@
 	prescaler = <1>;
 };
 
+&lpuart0 {
+	pinctrl-0 = <&lpuart0_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+	modbus0 {
+		compatible = "zephyr,modbus-serial";
+		status = "okay";
+		de-gpios = <&gpiod 5 GPIO_ACTIVE_LOW>;	
+	};	
+};
 
+&scg {
+	sosc-mode = <KINETIS_SCG_SOSC_MODE_LOW_POWER>;
+	sosc_clk {
+		status = "okay";
+		clock-frequency = <12000000>;
+	};
+	pll {
+		clock-mult = <20>;
+	};
+};
 
 
 
