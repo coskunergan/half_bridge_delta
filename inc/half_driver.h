@@ -261,7 +261,7 @@ private:
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
-    const int set_duty_max{400};
+    const int set_duty_max{430};
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
@@ -269,7 +269,7 @@ private:
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
-    const uint16_t start_cutoff_limit_num{200}; // ~2.0sec
+    const uint16_t start_cutoff_limit_num{250}; // ~2.5sec
     uint16_t pulse_duty_val{set_duty_min};
     uint64_t rms_neg_current_sum{0};
     uint32_t rms_neg_current_val{0};

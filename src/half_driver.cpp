@@ -206,16 +206,13 @@ bool half_driver::dedect_pulse()
         if(dedect_current_min > dedect_current)
         {
             dedect_current_min = dedect_current;
-            dedect_balance_count = dedect_balance_num;
+            dedect_balance_count = 6; // per:~3sec
         }
         else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
-            if(dedect_balance_count)// per:~3.33sec
+            if(dedect_balance_count) 
             {
-                if(--dedect_balance_count > 1)
-                {
-                    dedect_balance_count -= 2;
-                }
+                --dedect_balance_count;
             }
             else
             {
@@ -227,7 +224,7 @@ bool half_driver::dedect_pulse()
         }
         else
         {
-            dedect_balance_count = dedect_balance_num;
+            dedect_balance_count = 6; // per:~3sec;
         }
     }
     //--------------------------
