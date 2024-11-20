@@ -9,7 +9,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/drivers/gpio.h>
 
-#define DRV_VERSION 536
+#define DRV_VERSION  ((100 * (VERSION_MAJOR)) + (10 * (VERSION_MINOR)) + (VERSION_PATCH))
 
 #include "management.h"
 

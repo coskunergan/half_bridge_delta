@@ -10,6 +10,17 @@ FILE(GLOB app_sources src/*.cpp
                         )
 target_sources(app PRIVATE ${app_sources})
 
+# Obtain number
+file(READ version.txt VERSION_STR)
+STRING(REGEX MATCHALL "[0-9]" VERSION_PARTS "${VERSION_STR}")
+LIST(GET VERSION_PARTS 0 VERSION_MAJOR)
+LIST(GET VERSION_PARTS 1 VERSION_MINOR)
+LIST(GET VERSION_PARTS 2 VERSION_PATCH)
+
+add_compile_definitions(VERSION_MAJOR=${VERSION_MAJOR})
+add_compile_definitions(VERSION_MINOR=${VERSION_MINOR})
+add_compile_definitions(VERSION_PATCH=${VERSION_PATCH})
+
 # target_compile_definitions(app PRIVATE TEST_CODE)
 
 include_directories(inc)
