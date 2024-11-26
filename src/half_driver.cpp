@@ -210,7 +210,7 @@ bool half_driver::dedect_pulse()
         }
         else if(dedect_current > (dedect_cutoff_limit + 25)) // high threshold
         {
-            if(dedect_balance_count) 
+            if(dedect_balance_count)
             {
                 --dedect_balance_count;
             }
@@ -227,20 +227,6 @@ bool half_driver::dedect_pulse()
             dedect_balance_count = 6; // per:~3sec;
         }
     }
-    //--------------------------
-    // if(empty_dedect == false)
-    // {
-    //     if(dedect_current > ((dedect_cutoff_limit * 6) / 5))  // up to %20
-    //     {
-    //         if(--empty_dedect_count == 0)
-    //         {
-    //             empty_dedect = true;
-    //             empty_dedect_limit = dedect_current;
-    //         }
-    //     }
-    //     return false;
-    // }
-    //--------------------------
 
     if(dedect_current < dedect_cutoff_limit)
     {
@@ -333,9 +319,15 @@ void half_driver::zero_cross_tick()
             }
             if(set_power > 0)
             {
-                pulse_duty_val %= max_pulse_duty + 1;
-                stable_wait_count = 0;
-                state = STABLE_WAIT;
+                if((voltage > (min_operation_voltage + gap_operation_voltage)) &&
+                        (voltage < (max_operation_voltage - gap_operation_voltage)) &&
+                        (rms_frequency_val > (min_operation_frequency + gap_operation_frequency)) &&
+                        (rms_frequency_val < (max_operation_frequency - gap_operation_frequency)))
+                {
+                    pulse_duty_val %= max_pulse_duty + 1;
+                    stable_wait_count = 0;
+                    state = STABLE_WAIT;
+                }
             }
             else
             {
@@ -580,6 +572,13 @@ void half_driver::zero_cross_tick()
             break;
     }
     voltage = CONVERT_VOLTAGE(rms_input_volt_val);
+    if((voltage < min_operation_voltage) ||
+            (voltage > max_operation_voltage) ||
+            (rms_frequency_val < min_operation_frequency) ||
+            (rms_frequency_val > max_operation_frequency))
+    {
+        stop();
+    }
     config->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
     ++zero_cross_count;
 }

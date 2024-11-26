@@ -265,7 +265,7 @@ private:
     pi_controller pi_pwm{16, 128, set_duty_min, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
-    const uint32_t rms_input_volt_sample_num{16};
+    const uint32_t rms_input_volt_sample_num{256};
     const uint32_t rms_curr_sample_num{1024};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
@@ -287,11 +287,12 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
-    uint16_t max_operation_voltage{255};
-    uint16_t min_operation_voltage{185};
-    uint16_t gap_operation_voltage{10};
-    uint16_t max_operation_frequency{45};
-    uint16_t min_operation_frequency{65};
+    const uint16_t max_operation_voltage{360};
+    const uint16_t min_operation_voltage{185};
+	const uint16_t gap_operation_voltage{10};
+    const uint16_t max_operation_frequency{65};
+    const uint16_t min_operation_frequency{40};
+    const uint16_t gap_operation_frequency{3};
     uint16_t current_balance{0};
     uint32_t dedect_current_sum{0};
     uint32_t current_balance_sum{0};

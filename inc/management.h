@@ -46,8 +46,9 @@ namespace namespace_management
     using namespace device_modbus_drv;
     using namespace device_fan;
     using namespace device_adc;
-    ZPP_THREAD_STACK_DEFINE(management_stack, 1024);
+    ZPP_THREAD_STACK_DEFINE(management_stack, 2048);
     static const struct pwm_dt_spec pwm_relay = PWM_DT_SPEC_GET(DT_ALIAS(pwm_relay));
+    static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
     static const struct pwm_dt_spec pwm_ch1 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch1));
     static const struct pwm_dt_spec pwm_ch2 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch2));
     static const struct pwm_dt_spec pwm_ch3 = PWM_DT_SPEC_GET(DT_ALIAS(pwm_ch3));
@@ -56,7 +57,7 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
-    static const struct gpio_dt_spec phase = GPIO_DT_SPEC_GET(DT_ALIAS(phase), gpios);
+    static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
     static const struct device *eeprom = DEVICE_DT_GET(DT_ALIAS(eeprom_1));
     const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_relay.dev->config;
     uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[pwm_relay.channel].CnV;
@@ -71,6 +72,10 @@ namespace namespace_management
     struct k_work work_zero_cross;
     int wdt_channel_id;
     const struct device *const wdt = DEVICE_DT_GET(DT_ALIAS(watchdog0));
+    const uint32_t phase_event_minimum_msec{5};
+	uint32_t af_button_previous_event{0};
+    uint32_t second_count{0};
+    uint32_t connection_timeout{0};
     int iwdt_count{0};
     void *self;
 
@@ -161,23 +166,20 @@ namespace namespace_management
 
         static void phase_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pin) noexcept
         {
+            uint32_t af_button_current_event = k_uptime_get_32();
+            if((af_button_current_event - af_button_previous_event) < phase_event_minimum_msec)
+            {
+                return;
+            }
             k_work_submit(&work_zero_cross);
+            af_button_previous_event = af_button_current_event;
         }
 
         static void second_work(struct k_work *work)
         {
             management *mng = (management *)namespace_management::self;
             //----- relay control ------
-            static uint32_t off_count = 0;
-            if(modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
-            {
-                off_count = 0;
-                relay_state = true;
-            }
-            else if(++off_count > auto_system_off_count)
-            {
-                relay_state = false;
-            }
+            ++second_count;
             //---------------------------
             mng->ch_a.second_tick();
             mng->ch_b.second_tick();
@@ -231,6 +233,7 @@ namespace namespace_management
             gpio_pin_interrupt_configure_dt(&phase, GPIO_INT_EDGE_BOTH);
             gpio_init_callback(&phase_cb_data, phase_isr, BIT(phase.pin));
             gpio_add_callback(phase.port, &phase_cb_data);
+            gpio_pin_configure_dt(&led0, GPIO_OUTPUT_ACTIVE);
 
             adc.set_channel_repeat(adc_current_a, 32);
             adc.set_channel_repeat(adc_current_b, 32);
@@ -327,11 +330,35 @@ namespace namespace_management
 
             while(1)
             {
-#ifdef TEST_CODE
-                (void)modbus.mb_read_cv().try_wait_for(lk, 10ms);
-#else
-                (void)modbus.mb_read_cv().try_wait_for(lk, 500ms);
-#endif
+                if(modbus.mb_read_cv().try_wait_for(lk, 500ms))
+                {                    
+                    connection_timeout = 0;
+                }
+                else if(++connection_timeout > 6) // ~3sn
+                {
+                    modbus_regs.set_power_a = 0;
+                    modbus_regs.set_power_b = 0;
+                    modbus_regs.set_power_c = 0;
+                    modbus_regs.set_power_d = 0;
+                }
+                gpio_pin_toggle_dt(&led0);
+                if(modbus_regs.set_power_a | modbus_regs.set_power_b | modbus_regs.set_power_c | modbus_regs.set_power_d)
+                {
+                    second_count = 0;
+                    if(relay_state == false)
+                    {
+                        relay_state = true;
+                        duty_relay = 1000;
+                    }
+                }
+                else if(second_count > auto_system_off_count)
+                {
+                    if(relay_state == true)
+                    {
+                        relay_state = false;
+                        duty_relay = 0;
+                    }
+                }
 
                 modbus_regs.plate_temp_a = mng->ch_a.get_ntc_plate_raw();
                 modbus_regs.plate_temp_b = mng->ch_b.get_ntc_plate_raw();
@@ -420,33 +447,6 @@ namespace namespace_management
                     modbus_regs.set_power_d = 0;
                 }
 #endif
-
-                if(relay_state)
-                {
-                    duty_relay = 1000/*modbus_regs.resonant_b / 4*/;
-                }
-                else
-                {
-                    duty_relay = 0;
-                }
-
-                // if(modbus_regs.set_power_e & 0x1)
-                // {
-                //     modbus_regs.set_power_a += 2;
-                // }
-                // if(modbus_regs.set_power_e & 0x2)
-                // {
-                //     modbus_regs.set_power_b += 2;
-                // }
-                // if(modbus_regs.set_power_e & 0x4)
-                // {
-                //     modbus_regs.set_power_c += 2;
-                // }
-                // if(modbus_regs.set_power_e & 0x8)
-                // {
-                //     modbus_regs.set_power_d += 2;
-                // }
-
                 if(modbus_regs.set_power_e == 123)
                 {
                     modbus_regs.set_power_e = 0;
@@ -481,7 +481,7 @@ namespace namespace_management
                 }
                 if(calibration_done[3] == false && mng->ch_d.get_duty() < 123)
                 {
-                    calibration_done[3] = true;                    
+                    calibration_done[3] = true;
                     eeprom_write(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
                     eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_ID, &dedect_lim_d, sizeof(dedect_lim_d));
                 }

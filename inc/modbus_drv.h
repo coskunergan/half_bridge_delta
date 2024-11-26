@@ -22,7 +22,6 @@ namespace device_modbus_drv
     using namespace zpp;
     using namespace std::chrono;
     using namespace device_modbus_slave;
-    ZPP_THREAD_STACK_DEFINE(drv_modbus_stack, 1024);
     const uint16_t drv_slave_id{3}; //  IPC-3{3(FSW0000233)} , IPC-2{1(FSW0000232)}(slave) , IPC-1{2(FSW0000231)}
     const size_t drv_modbus_try_count{5};// ~5sn
     const milliseconds modbus_stream_check_delay{3s};
@@ -51,8 +50,8 @@ namespace device_modbus_drv
 
     struct drv_registers
     {
-        uint16_t drv_checksum;
-        uint16_t drv_version;
+        uint16_t drv_checksum{0x1234};
+        uint16_t drv_version{DRV_VERSION};
         uint16_t input_volt;
         uint16_t input_freq;
         uint16_t reserve;
@@ -165,18 +164,7 @@ namespace device_modbus_drv
     class modbus_drv : public modbus_slave
     {
     public:
-        modbus_drv() : modbus_slave("modbus0", client_param)
-        {
-            static thread_data tcb;
-            static thread t;
-            const thread_attr attrs(
-                thread_prio::preempt(10),
-                thread_inherit_perms::no,
-                thread_suspend::no
-            );
-            t = thread(tcb, drv_modbus_stack(), attrs, task_modbus_drv, this);
-            gpio_pin_configure_dt(&led0, GPIO_OUTPUT_ACTIVE);
-        }
+        modbus_drv() : modbus_slave("modbus0", client_param) {}
         ~modbus_drv() = default;
         modbus_drv(modbus_drv &&) = delete;
         modbus_drv &operator=(modbus_drv &&) = delete;
@@ -191,32 +179,6 @@ namespace device_modbus_drv
         condition_variable &mb_write_cv()
         {
             return modbus_write_cv;
-        }
-
-    private:
-        static void task_modbus_drv(modbus_drv *mb) noexcept
-        {
-            uint8_t count{0};
-            mutex mb_mutex;
-            unique_lock lk(mb_mutex);
-            modbus_regs.drv_checksum = 0x1234;
-            modbus_regs.drv_version = DRV_VERSION;
-
-            while(1)
-            {
-                if(mb->mb_read_cv().try_wait_for(lk, 1000ms))
-                {
-                    count = 0;
-                }
-                else if(++count > 3)
-                {
-                    modbus_regs.set_power_a = 0;
-                    modbus_regs.set_power_b = 0;
-                    modbus_regs.set_power_c = 0;
-                    modbus_regs.set_power_d = 0;
-                }
-                gpio_pin_toggle_dt(&led0);
-            }
         }
     };
 
