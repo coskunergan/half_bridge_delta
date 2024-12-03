@@ -32,7 +32,7 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
-    if((dedect_balance_reg < (active_dedect_limit / 2)) && (set_power >= min_set_power))
+    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power >= min_set_power)*/)
     {
         dedect_balance_reg += 3;
     }
@@ -414,14 +414,10 @@ void half_driver::zero_cross_tick()
                     {
                         temp = 0;
                     }
-                    if(&prev && prev.state == BURN)
+                    if(total_power > 0)
                     {
                         temp = 0;
-                    }
-                    if(&next && next.state == BURN)
-                    {
-                        temp = 0;
-                    }
+                    }                    
                 }
                 else
                 {
