@@ -69,13 +69,33 @@ typedef struct
              high_volt_frk_error: 1;
 } Info_Flags_t;
 
+struct fail_data_t
+{
+    struct gpio_callback gpio_cb;
+    bool fail_flag;
+    bool clr_fail_flag;
+    uint16_t fail_count;
+};
+
+static void fail_isr(const struct device *dev, struct gpio_callback *cb, uint32_t pin)
+{
+    struct fail_data_t *data = CONTAINER_OF(cb, struct fail_data_t, gpio_cb);
+    data->fail_flag = true;
+}
+
 class half_driver
 {
 public:
-    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &sd, const half_driver &prev, const half_driver &next) :
-        pwm_spec(pwm), sd_pin_spec(sd), prev(prev), next(next)
+    half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &dp, const struct gpio_dt_spec &sd, const half_driver &prev, const half_driver &next) :
+        pwm_spec(pwm), dedector_pin_spec(dp), sd_pin_spec(sd), prev(prev), next(next)
     {
-        gpio_pin_configure_dt(&sd_pin_spec, GPIO_OUTPUT_ACTIVE);
+        gpio_pin_configure_dt(&sd_pin_spec, GPIO_INPUT);
+        gpio_pin_interrupt_configure_dt(&sd_pin_spec, GPIO_INT_EDGE_FALLING);
+        gpio_init_callback(&fail_data.gpio_cb, fail_isr, BIT(sd_pin_spec.pin));
+        gpio_add_callback(sd_pin_spec.port, &fail_data.gpio_cb);
+        fail_data.fail_count = 0xFFFF;
+        fail_data.fail_flag = true;
+        gpio_pin_configure_dt(&dedector_pin_spec, GPIO_OUTPUT_ACTIVE);
         pwm_set_pulse_dt(&pwm_spec, set_duty_min);
         period = resonant_period;
         stop();
@@ -163,6 +183,10 @@ public:
     {
         return rms_current_val;
     }
+    inline uint16_t get_fail_count()
+    {
+        return fail_data.fail_count;
+    }
     inline void set_input_volt_raw(const uint16_t &v)
     {
         rms_input_volt_sum -= rms_input_volt_sum / rms_input_volt_sample_num;
@@ -210,8 +234,10 @@ public:
     void zero_cross_tick();
     void second_tick();
 private:
+    struct fail_data_t fail_data;
     const struct pwm_dt_spec &pwm_spec;
     const struct gpio_dt_spec &sd_pin_spec;
+    const struct gpio_dt_spec &dedector_pin_spec;
     const half_driver &prev;
     const half_driver &next;
     const struct mcux_ftm_config *config
@@ -289,7 +315,7 @@ private:
     uint16_t zero_cross_count{0};
     const uint16_t max_operation_voltage{360};
     const uint16_t min_operation_voltage{185};
-	const uint16_t gap_operation_voltage{10};
+    const uint16_t gap_operation_voltage{10};
     const uint16_t max_operation_frequency{65};
     const uint16_t min_operation_frequency{40};
     const uint16_t gap_operation_frequency{3};

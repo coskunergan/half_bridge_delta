@@ -25,6 +25,7 @@
 		pwm-sd2 = &pwmsd2;		
 		pwm-sd3 = &pwmsd3;		
 		pwm-sd4 = &pwmsd4;
+		dedector-pin = &dedectorpin;
 		watchdog0 = &wdog;
 		eeprom-1 = &eeprom1;
 	};	
@@ -51,6 +52,10 @@
 			gpios = <&gpiob 0 GPIO_ACTIVE_LOW>;
 			label = "PWM Shutdown4 pin";
 		};
+		dedectorpin: dedector_pin {
+			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
+			label = "Inverter OVP&OCP dedector pin";
+		};		
 		pwmrelay: pwm_relay {
 			gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
 			label = "realay clock pin";

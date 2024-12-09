@@ -14,8 +14,7 @@
 
 void half_driver::stop()
 {
-    gpio_pin_set_dt(&sd_pin_spec, true);
-    duty = set_duty_min;
+    duty = 0;
     rms_duty = set_duty_min;
     rms_duty_sum = set_duty_min * set_duty_min * rms_duty_num;
     duty_ramp = set_duty_min;
@@ -64,7 +63,6 @@ Signal_State_t half_driver::get_duty_state()
 
 bool half_driver::burn()
 {
-    gpio_pin_set_dt(&sd_pin_spec, false);
     available_power = active_power;
     uint16_t avb_power_igbt = convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);
     uint16_t avb_power_plate = convert_plate_temp_to_power(rms_ntc_plate_val);
@@ -196,8 +194,7 @@ bool half_driver::dedect_pulse()
     dedect_current = (dedect_current == 0) ? 1 : dedect_current;
     dedect_current = (dedect_current + ((dedect_current_sum / dedect_current_num) / dedect_current)) / 2;
 
-    duty = set_duty_min;
-    gpio_pin_set_dt(&sd_pin_spec, true);
+    duty = 0;
 
     dedect_cutoff_limit = active_dedect_limit - dedect_balance_reg;
 
@@ -308,7 +305,7 @@ void half_driver::zero_cross_tick()
     {
         default:
         case IDLE:
-            duty = set_duty_min;
+            duty = 0;
             if(dedect_calibration == false)
             {
                 rms_duty = pulse_duty_val;
@@ -319,10 +316,12 @@ void half_driver::zero_cross_tick()
             }
             if(set_power > 0)
             {
+#ifndef TEST_CODE
                 if((voltage > (min_operation_voltage + gap_operation_voltage)) &&
                         (voltage < (max_operation_voltage - gap_operation_voltage)) &&
                         (rms_frequency_val > (min_operation_frequency + gap_operation_frequency)) &&
                         (rms_frequency_val < (max_operation_frequency - gap_operation_frequency)))
+#endif
                 {
                     pulse_duty_val %= max_pulse_duty + 1;
                     stable_wait_count = 0;
@@ -343,7 +342,7 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count == pulse_dedect_num - 4)
             {
-                gpio_pin_set_dt(&sd_pin_spec, false);
+                duty = set_duty_min;
             }
             else if(pulse_dedect_count > pulse_dedect_num)
             {
@@ -397,7 +396,7 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count == pulse_dedect_num - 4)
             {
-                gpio_pin_set_dt(&sd_pin_spec, false);
+                duty = set_duty_min;
             }
             else if(pulse_dedect_count > pulse_dedect_num)
             {
@@ -417,7 +416,7 @@ void half_driver::zero_cross_tick()
                     if(total_power > 0)
                     {
                         temp = 0;
-                    }                    
+                    }
                 }
                 else
                 {
@@ -568,6 +567,7 @@ void half_driver::zero_cross_tick()
             break;
     }
     voltage = CONVERT_VOLTAGE(rms_input_volt_val);
+#ifndef TEST_CODE
     if((voltage < min_operation_voltage) ||
             (voltage > max_operation_voltage) ||
             (rms_frequency_val < min_operation_frequency) ||
@@ -575,6 +575,20 @@ void half_driver::zero_cross_tick()
     {
         stop();
     }
+    else if(gpio_pin_get_dt(&sd_pin_spec) || fail_data.fail_flag)
+    {
+        fail_data.fail_flag = false;
+        fail_data.clr_fail_flag = true;
+        gpio_pin_set_dt(&dedector_pin_spec, false);
+        stop();
+    }
+    else if(fail_data.clr_fail_flag)
+    {
+        fail_data.clr_fail_flag = false;
+        gpio_pin_set_dt(&dedector_pin_spec, true);
+        ++fail_data.fail_count;
+    }
+#endif
     config->base->PWMLOAD |= FTM_PWMLOAD_LDOK_MASK;// update
     ++zero_cross_count;
 }

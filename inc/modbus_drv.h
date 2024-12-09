@@ -55,11 +55,11 @@ namespace device_modbus_drv
         uint16_t input_volt;
         uint16_t input_freq;
         uint16_t reserve;
-        uint16_t current_a;
-        uint16_t current_b;
-        uint16_t current_c;
-        uint16_t current_d;
-        uint16_t current_e;
+        uint16_t fail_count_a;
+        uint16_t fail_count_b;
+        uint16_t fail_count_c;
+        uint16_t fail_count_d;
+        uint16_t fail_count_e;
         uint16_t duty_a;
         uint16_t duty_b;
         uint16_t duty_c;

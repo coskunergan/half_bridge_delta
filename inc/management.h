@@ -57,6 +57,7 @@ namespace namespace_management
     static const struct gpio_dt_spec pwm_sd2 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd2), gpios);
     static const struct gpio_dt_spec pwm_sd3 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd3), gpios);
     static const struct gpio_dt_spec pwm_sd4 = GPIO_DT_SPEC_GET(DT_ALIAS(pwm_sd4), gpios);
+    static const struct gpio_dt_spec dedector_pin = GPIO_DT_SPEC_GET(DT_ALIAS(dedector_pin), gpios);
     static const struct gpio_dt_spec led0 = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
     static const struct device *eeprom = DEVICE_DT_GET(DT_ALIAS(eeprom_1));
     const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_relay.dev->config;
@@ -73,7 +74,7 @@ namespace namespace_management
     int wdt_channel_id;
     const struct device *const wdt = DEVICE_DT_GET(DT_ALIAS(watchdog0));
     const uint32_t phase_event_minimum_msec{5};
-	uint32_t af_button_previous_event{0};
+    uint32_t af_button_previous_event{0};
     uint32_t second_count{0};
     uint32_t connection_timeout{0};
     int iwdt_count{0};
@@ -154,10 +155,10 @@ namespace namespace_management
         }
 
     private:
-        half_driver ch_a{pwm_ch1, pwm_sd1, toReference(nullptr), ch_b};
-        half_driver ch_b{pwm_ch2, pwm_sd2, ch_a, ch_c};
-        half_driver ch_c{pwm_ch3, pwm_sd3, ch_b, ch_d};
-        half_driver ch_d{pwm_ch4, pwm_sd4, ch_c, toReference(nullptr)};
+        half_driver ch_a{pwm_ch1, dedector_pin, pwm_sd1, toReference(nullptr), ch_b};
+        half_driver ch_b{pwm_ch2, dedector_pin, pwm_sd2, ch_a, ch_c};
+        half_driver ch_c{pwm_ch3, dedector_pin, pwm_sd3, ch_b, ch_d};
+        half_driver ch_d{pwm_ch4, dedector_pin, pwm_sd4, ch_c, toReference(nullptr)};
         basic_timer<void(*)(timer_base *)> second_timer;
         static void second_timer_callback(timer_base *t)
         {
@@ -331,7 +332,7 @@ namespace namespace_management
             while(1)
             {
                 if(modbus.mb_read_cv().try_wait_for(lk, 500ms))
-                {                    
+                {
                     connection_timeout = 0;
                 }
                 else if(++connection_timeout > 6) // ~3sn
@@ -370,10 +371,10 @@ namespace namespace_management
                 modbus_regs.info_flags_c.plate_hot_warn = (modbus_regs.plate_temp_c > 605) ? true : false;
                 modbus_regs.info_flags_d.plate_hot_warn = (modbus_regs.plate_temp_d > 605) ? true : false;
 
-                modbus_regs.current_a = mng->ch_a.get_current_raw();
-                modbus_regs.current_b = mng->ch_b.get_current_raw();
-                modbus_regs.current_c = mng->ch_c.get_current_raw();
-                modbus_regs.current_d = mng->ch_d.get_current_raw();
+                modbus_regs.fail_count_a = mng->ch_a.get_fail_count();
+                modbus_regs.fail_count_b = mng->ch_b.get_fail_count();
+                modbus_regs.fail_count_c = mng->ch_c.get_fail_count();
+                modbus_regs.fail_count_d = mng->ch_d.get_fail_count();
 
                 modbus_regs.get_power_a = mng->ch_a.get_power();
                 modbus_regs.get_power_b = mng->ch_b.get_power();
