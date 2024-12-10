@@ -358,7 +358,7 @@ void half_driver::zero_cross_tick()
             }
             else if(pulse_dedect_count > (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 20));
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 10));
                 if(dedect_calibration == false)
                 {
                     rms_duty = pulse_duty_val;
@@ -393,10 +393,6 @@ void half_driver::zero_cross_tick()
             if(set_power == 0)
             {
                 stop();
-            }
-            else if(pulse_dedect_count == pulse_dedect_num - 4)
-            {
-                duty = set_duty_min;
             }
             else if(pulse_dedect_count > pulse_dedect_num)
             {
@@ -537,9 +533,24 @@ void half_driver::zero_cross_tick()
                 current_balance = (current_balance == 0) ? 1 : current_balance;
                 current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
-            else if(pulse_dedect_count > (pulse_dedect_num - 4))
+            else if(pulse_dedect_count >= (pulse_dedect_num - 4))
             {
-                duty = (pulse_duty_val + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 45));
+                switch(pulse_dedect_count - (pulse_dedect_num - 4))
+                {
+                    case 0:
+                        duty = (pulse_duty_val);        // % 100
+                        break;
+                    case 1:
+                        duty = (pulse_duty_val *  2);   // % 200
+                        break;
+                    case 2:
+                        duty = (pulse_duty_val * 5 / 2);    // % 250
+                        break;
+                    case 3:
+                    default:
+                        duty = (pulse_duty_val * 3);    // % 300
+                        break;
+                }
                 if(dedect_calibration == false)
                 {
                     rms_duty = pulse_duty_val;
@@ -580,7 +591,10 @@ void half_driver::zero_cross_tick()
         fail_data.fail_flag = false;
         fail_data.clr_fail_flag = true;
         gpio_pin_set_dt(&dedector_pin_spec, false);
-        stop();
+        if(dedect_calibration == false)
+        {
+           stop();
+        }
     }
     else if(fail_data.clr_fail_flag)
     {

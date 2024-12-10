@@ -313,7 +313,7 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
-    const uint16_t max_operation_voltage{360};
+    const uint16_t max_operation_voltage{450};
     const uint16_t min_operation_voltage{185};
     const uint16_t gap_operation_voltage{10};
     const uint16_t max_operation_frequency{65};
@@ -347,7 +347,7 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
-    const uint16_t max_pulse_duty{99};
+    const uint16_t max_pulse_duty{75};
     uint16_t active_dedect_limit{(dedect_current_no_pan_num * 6) / 10};//%60
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
