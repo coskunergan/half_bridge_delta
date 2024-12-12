@@ -188,7 +188,7 @@ bool half_driver::burn()
 
 bool half_driver::dedect_pulse()
 {
-    uint32_t temp = (rms_current_val > current_balance) ? (rms_current_val - current_balance) : rms_current_val;
+    uint32_t temp = rms_current_val + (current_balance / 2);
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
     dedect_current_sum += temp * temp;
     dedect_current = (dedect_current == 0) ? 1 : dedect_current;
@@ -340,10 +340,6 @@ void half_driver::zero_cross_tick()
             {
                 stop();
             }
-            else if(pulse_dedect_count == pulse_dedect_num - 4)
-            {
-                duty = set_duty_min;
-            }
             else if(pulse_dedect_count > pulse_dedect_num)
             {
                 pulse_dedect_count = 0;
@@ -356,9 +352,9 @@ void half_driver::zero_cross_tick()
                 current_balance = (current_balance == 0) ? 1 : current_balance;
                 current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
-            else if(pulse_dedect_count > (pulse_dedect_num - 4))
+            else if(pulse_dedect_count >= (pulse_dedect_num - 4))
             {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 10));
+                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 5));
                 if(dedect_calibration == false)
                 {
                     rms_duty = pulse_duty_val;
@@ -404,7 +400,7 @@ void half_driver::zero_cross_tick()
                 uint32_t temp;
                 if(dedect_pan == false)
                 {
-                    temp = 14 - ((dedect_current - dedect_cutoff_limit) / 3);
+                    temp = 14 - ((dedect_current - dedect_cutoff_limit) / 5);
                     if(temp > 14)
                     {
                         temp = 0;
@@ -503,7 +499,7 @@ void half_driver::zero_cross_tick()
                                 {
                                     dedect_calibration = false;
                                 }
-                                active_dedect_limit = ((smooth_dedect_avg * 6) / 10);// %60
+                                active_dedect_limit = ((smooth_dedect_avg * 42) / 100);// %42
                             }
                         }
                     }
@@ -526,35 +522,34 @@ void half_driver::zero_cross_tick()
                     calibrasion_count = calibrasion_num;
                 }
             }
-            else if(pulse_dedect_count < pulse_dedect_num - 4)
-            {
-                current_balance_sum -= current_balance_sum / current_balance_num;
-                current_balance_sum += rms_current_val * rms_current_val;
-                current_balance = (current_balance == 0) ? 1 : current_balance;
-                current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
-            }
             else if(pulse_dedect_count >= (pulse_dedect_num - 4))
             {
                 switch(pulse_dedect_count - (pulse_dedect_num - 4))
                 {
                     case 0:
-                        duty = (pulse_duty_val);        // % 100
+                        duty = (pulse_duty_val); // % 100
                         break;
                     case 1:
-                        duty = (pulse_duty_val *  2);   // % 200
+                        duty = ((pulse_duty_val * 3) / 2); // % 150
                         break;
                     case 2:
-                        duty = (pulse_duty_val * 5 / 2);    // % 250
+                        duty = ((pulse_duty_val * 5) / 2);  // % 250
                         break;
-                    case 3:
                     default:
-                        duty = (pulse_duty_val * 3);    // % 300
+                        duty = ((pulse_duty_val * 5) / 2);  // % 250
                         break;
                 }
                 if(dedect_calibration == false)
                 {
                     rms_duty = pulse_duty_val;
                 }
+            }
+            else if(pulse_dedect_count >= pulse_dedect_num - 8)
+            {
+                current_balance_sum -= current_balance_sum / current_balance_num;
+                current_balance_sum += rms_current_val * rms_current_val;
+                current_balance = (current_balance == 0) ? 1 : current_balance;
+                current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
             break;
         case BURN:
@@ -591,9 +586,9 @@ void half_driver::zero_cross_tick()
         fail_data.fail_flag = false;
         fail_data.clr_fail_flag = true;
         gpio_pin_set_dt(&dedector_pin_spec, false);
-        if(dedect_calibration == false)
+        if(state == BURN)
         {
-           stop();
+            stop();
         }
     }
     else if(fail_data.clr_fail_flag)

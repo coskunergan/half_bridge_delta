@@ -17,7 +17,7 @@
 #include "math.h"
 
 #define CONVERT_VOLTAGE(u)    ((u * 100) / 428)
-#define POWER_COEFF   275
+#define POWER_COEFF   50
 
 typedef enum
 {
@@ -165,18 +165,22 @@ public:
         {
             rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
             rms_neg_current_sum += (v * v);
+            rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
+            rms_pos_current_sum += (2048 * 2048);            
         }
         else if(2048 < v)
         {
             rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
             rms_pos_current_sum += (v * v);
+            rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
+            rms_neg_current_sum += (2048 * 2048);
         }
         else
         {
-            rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
-            rms_neg_current_sum += (v * v);
             rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
-            rms_pos_current_sum += (v * v);
+            rms_pos_current_sum += (2048 * 2048);   
+            rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
+            rms_neg_current_sum += (2048 * 2048);
         }
     }
     inline uint16_t get_current_raw()
@@ -292,7 +296,7 @@ private:
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{256};
-    const uint32_t rms_curr_sample_num{1024};
+    const uint32_t rms_curr_sample_num{128};
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
     const uint16_t start_cutoff_limit_num{250}; // ~2.5sec
@@ -334,9 +338,9 @@ private:
     uint16_t stop_loss_next_dedect;
     uint16_t stop_loss_next_next_dedect;
     uint16_t stop_loss_next_next_next_dedect;
-    const uint16_t dedect_current_no_pan_num{200};
+    const uint16_t dedect_current_no_pan_num{300};
     const uint16_t ntc_min_value_num{150};
-    const uint16_t current_balance_num{32};
+    const uint16_t current_balance_num{8};
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
@@ -347,8 +351,8 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
-    const uint16_t max_pulse_duty{75};
-    uint16_t active_dedect_limit{(dedect_current_no_pan_num * 6) / 10};//%60
+    const uint16_t max_pulse_duty{65};
+    uint16_t active_dedect_limit{(dedect_current_no_pan_num * 42) / 100};//%42
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
     uint16_t smooth_dedect_val;

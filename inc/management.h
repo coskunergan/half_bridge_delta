@@ -63,10 +63,6 @@ namespace namespace_management
     const struct mcux_ftm_config *config_relay = (struct mcux_ftm_config *)pwm_relay.dev->config;
     uint16_t &duty_relay = (uint16_t &)config_relay->base->CONTROLS[pwm_relay.channel].CnV;
     const size_t auto_system_off_count{5};
-    const uint32_t rms_sample_num{8};
-    const uint32_t rms_freq_sample_num{8};
-    const uint32_t rms_curr_sample_num{256};
-    uint16_t zero_cross_count{0};
     bool relay_state{false};
     static struct gpio_callback phase_cb_data;
     struct k_work work_second;
