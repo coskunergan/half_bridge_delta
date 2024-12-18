@@ -66,11 +66,10 @@ namespace device_adc
     public:
         ADC()
         {
-            int err;
             for(size_t i = 0U; i < isrContext.channel_count; i++)
             {
                 isrContext.m_repeat_count[i] = 1;
-                err = adc_channel_setup_dt(&adc_channels[i]);
+                int err = adc_channel_setup_dt(&adc_channels[i]);
                 if(err < 0)
                 {
                     printk("Could not setup channel #%d (%d)\n", i, err);

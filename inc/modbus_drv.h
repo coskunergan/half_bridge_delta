@@ -113,7 +113,7 @@ namespace device_modbus_drv
             (void)modbus_read_cv.notify_all();
         }
 
-        *reg = ((uint16_t *)&modbus_regs)[addr];
+        *reg = (reinterpret_cast<uint16_t *>(&modbus_regs))[addr];
 
         LOG_INF("Holding register read, addr %u", addr);
 
@@ -131,7 +131,7 @@ namespace device_modbus_drv
             (void)modbus_write_cv.notify_all();
         }
 
-        ((uint16_t *)&modbus_regs)[addr] = reg;
+        (reinterpret_cast<uint16_t *>(&modbus_regs))[addr] = reg;
 
         LOG_INF("Holding register write, addr %u", addr);
 

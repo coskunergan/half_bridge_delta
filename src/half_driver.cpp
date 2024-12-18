@@ -79,17 +79,17 @@ bool half_driver::burn()
     //--------------------------
     referance_ratio = 9999;
     referance_duty = 0;
-    if(&next)
+    if(next_ptr)
     {
-        if((next.state == BURN) && (next.active_power == active_power))
+        if((next_ptr->state == BURN) && (next_ptr->active_power == active_power))
         {
-            if((next.rms_duty != next.set_duty_max) && (next.available_power > (next.rms_power / 20) * 19))
+            if((next_ptr->rms_duty != next_ptr->set_duty_max) && (next_ptr->available_power > (next_ptr->rms_power / 20) * 19))
             {
-                uint32_t temp = ((uint32_t)next.rms_power * 100) / next.rms_duty;
+                uint32_t temp = ((uint32_t)next_ptr->rms_power * 100) / next_ptr->rms_duty;
                 if(referance_ratio > temp)
                 {
                     referance_ratio = temp;
-                    referance_duty = next.rms_duty;
+                    referance_duty = next_ptr->rms_duty;
                 }
             }
             /*if((&next.next) && (next.next.state == BURN) && (next.next.active_power == active_power))
@@ -106,17 +106,17 @@ bool half_driver::burn()
             }*/
         }
     }
-    if(&prev)
+    if(prev_ptr)
     {
-        if((prev.state == BURN) && (prev.active_power == active_power))
+        if((prev_ptr->state == BURN) && (prev_ptr->active_power == active_power))
         {
-            if((prev.rms_duty != prev.set_duty_max) && (prev.available_power > (prev.rms_power / 20) * 19))
+            if((prev_ptr->rms_duty != prev_ptr->set_duty_max) && (prev_ptr->available_power > (prev_ptr->rms_power / 20) * 19))
             {
-                uint32_t temp = ((uint32_t)prev.rms_power * 100) / prev.rms_duty;
+                uint32_t temp = ((uint32_t)prev_ptr->rms_power * 100) / prev_ptr->rms_duty;
                 if(referance_ratio > temp)
                 {
                     referance_ratio = temp;
-                    referance_duty = prev.rms_duty;
+                    referance_duty = prev_ptr->rms_duty;
                 }
             }
             /*if((&prev.prev) && (prev.prev.state == BURN) && (prev.prev.active_power == active_power))
@@ -272,7 +272,7 @@ void half_driver::zero_cross_tick()
 
     uint8_t fan_igbt = 0;
     uint8_t fan_diode = 0;
-    if(*(uint8_t *)&info & 0xF)
+    if(*reinterpret_cast<uint8_t *>(&info) & 0xF)
     {
         if(rms_ntc_igbt_val > 2400)
         {
@@ -298,8 +298,8 @@ void half_driver::zero_cross_tick()
             fan_diode = (fan_diode > 15) ? 15 : fan_diode;
         }
     }
-    *(uint8_t *)&info &= 0xF0;
-    *(uint8_t *)&info |= MAX(fan_igbt, fan_diode);
+    *reinterpret_cast<uint8_t *>(&info) &= 0xFFF0;
+    *reinterpret_cast<uint8_t *>(&info) |= MAX(fan_igbt, fan_diode);
 
     switch(state)
     {
@@ -330,7 +330,7 @@ void half_driver::zero_cross_tick()
             }
             else
             {
-                *(uint16_t *)&info &= 0xF0FF;
+                *reinterpret_cast<uint16_t *>(&info) &= 0xF0FF;
             }
             break;
         case STABLE_WAIT:
@@ -352,7 +352,7 @@ void half_driver::zero_cross_tick()
                 current_balance = (current_balance == 0) ? 1 : current_balance;
                 current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
             }
-            else if(pulse_dedect_count >= (pulse_dedect_num - 4))
+            else //if(pulse_dedect_count >= (pulse_dedect_num - 4))
             {
                 duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 5));
                 if(dedect_calibration == false)
@@ -367,13 +367,13 @@ void half_driver::zero_cross_tick()
             break;
         case DEDECT_PULSE:
             //------- SYNC ---------
-            if(&prev)
+            if(prev_ptr)
             {
-                if(prev.state == DEDECT_PULSE)
+                if(prev_ptr->state == DEDECT_PULSE)
                 {
                     if(dedect_sync == false && (pulse_dedect_count <= (pulse_dedect_num / 2)))
                     {
-                        if((prev.pulse_dedect_count - pulse_dedect_count) != (pulse_dedect_num / 4))
+                        if((prev_ptr->pulse_dedect_count - pulse_dedect_count) != (pulse_dedect_num / 4))
                         {
                             --pulse_dedect_count;
                         }
@@ -414,8 +414,8 @@ void half_driver::zero_cross_tick()
                 {
                     temp = 15;
                 }
-                *(uint16_t *)&info &= 0xF0FF;
-                *(uint16_t *)&info |= ((temp) << 8);
+                *reinterpret_cast<uint16_t *>(&info) &= 0xF0FF;
+                *reinterpret_cast<uint16_t *>(&info) |= ((temp) << 8);
                 //---------------------
                 if(dedect_calibration == true)
                 {
@@ -434,54 +434,54 @@ void half_driver::zero_cross_tick()
                         }
                         else
                         {
-                            if(&prev)
+                            if(prev_ptr)
                             {
-                                calibrasion_count = (prev.smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                                if(&prev.prev)
+                                calibrasion_count = (prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                if(prev_ptr->prev_ptr)
                                 {
-                                    calibrasion_count = (prev.prev.smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                                    if(&prev.prev.prev)
+                                    calibrasion_count = (prev_ptr->prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                    if(prev_ptr->prev_ptr->prev_ptr)
                                     {
-                                        calibrasion_count = (prev.prev.prev.smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                        calibrasion_count = (prev_ptr->prev_ptr->prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
                                     }
                                 }
                             }
-                            if(&next)
+                            if(next_ptr)
                             {
-                                calibrasion_count = (next.smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                                if(&next.next)
+                                calibrasion_count = (next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                if(next_ptr->next_ptr)
                                 {
-                                    calibrasion_count = (next.next.smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                                    if(&next.next.next)
+                                    calibrasion_count = (next_ptr->next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                    if(next_ptr->next_ptr->next_ptr)
                                     {
-                                        calibrasion_count = (next.next.next.smooth_dedect_val == 0) ? 1 : calibrasion_count;
+                                        calibrasion_count = (next_ptr->next_ptr->next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
                                     }
                                 }
                             }
                             if(calibrasion_count == 0)
                             {
                                 smooth_dedect_sum = smooth_dedect_val;
-                                if(&prev)
+                                if(prev_ptr)
                                 {
-                                    smooth_dedect_sum += prev.smooth_dedect_val;
-                                    if(&prev.prev)
+                                    smooth_dedect_sum += prev_ptr->smooth_dedect_val;
+                                    if(prev_ptr->prev_ptr)
                                     {
-                                        smooth_dedect_sum += prev.prev.smooth_dedect_val;
-                                        if(&prev.prev.prev)
+                                        smooth_dedect_sum += prev_ptr->prev_ptr->smooth_dedect_val;
+                                        if(prev_ptr->prev_ptr->prev_ptr)
                                         {
-                                            smooth_dedect_sum += prev.prev.prev.smooth_dedect_val;
+                                            smooth_dedect_sum += prev_ptr->prev_ptr->prev_ptr->smooth_dedect_val;
                                         }
                                     }
                                 }
-                                if(&next)
+                                if(next_ptr)
                                 {
-                                    smooth_dedect_sum += next.smooth_dedect_val;
-                                    if(&next.next)
+                                    smooth_dedect_sum += next_ptr->smooth_dedect_val;
+                                    if(next_ptr->next_ptr)
                                     {
-                                        smooth_dedect_sum += next.next.smooth_dedect_val;
-                                        if(&next.next.next)
+                                        smooth_dedect_sum += next_ptr->next_ptr->smooth_dedect_val;
+                                        if(next_ptr->next_ptr->next_ptr)
                                         {
-                                            smooth_dedect_sum += next.next.next.smooth_dedect_val;
+                                            smooth_dedect_sum += next_ptr->next_ptr->next_ptr->smooth_dedect_val;
                                         }
                                     }
                                 }
@@ -618,6 +618,7 @@ void half_driver::second_tick()
 
 uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 {
+    info.igbt_high_temp = (t > 3800) ? true : (t < 3200) ? false : info.igbt_high_temp;
     if((t > 3800) || (t < ntc_min_value_num))
     {
         set_power = 0;
@@ -639,6 +640,8 @@ uint16_t half_driver::convert_igbt_temp_to_power(uint32_t &t)
 uint16_t half_driver::convert_plate_temp_to_power(uint32_t &t)
 {
 #ifndef TEST_CODE
+    info.plate_high_temp = (t > 4000) ? true : (t < 3000) ? false : info.plate_high_temp;
+    info.plate_hot_warn = (t > 605) ? true : false;
     if((t < ntc_min_value_num) || (t > 4000))
     {
         set_power = 0;

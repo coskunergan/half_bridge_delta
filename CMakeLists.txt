@@ -23,4 +23,6 @@ add_compile_definitions(VERSION_PATCH=${VERSION_PATCH})
 
 # target_compile_definitions(app PRIVATE TEST_CODE)
 
+target_compile_options(app PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>)
+
 include_directories(inc)

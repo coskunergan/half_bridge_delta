@@ -7,7 +7,7 @@
 		compatible = "zephyr,emu-eeprom";
 		size = <DT_SIZE_K(1)>;
 		pagesize = <DT_SIZE_K(8)>;
-		partition = <&eepromemu_partition>;
+		partition = <&slot1_partition>;
 		rambuf;
 	};
 
@@ -103,20 +103,6 @@
 		};		
 	};				
 };	
-
-&flash0 {
-
-	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
-
-		eepromemu_partition: partition@3E000 {
-			label = "eeprom-emu";
-			reg = <0x3E000 DT_SIZE_K(8)>;
-		};		
-	};
-};
 
 &adc0 {
 	#address-cells = <1>;

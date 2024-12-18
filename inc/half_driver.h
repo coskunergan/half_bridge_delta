@@ -87,7 +87,7 @@ class half_driver
 {
 public:
     half_driver(const struct pwm_dt_spec &pwm, const struct gpio_dt_spec &dp, const struct gpio_dt_spec &sd, const half_driver &prev, const half_driver &next) :
-        pwm_spec(pwm), dedector_pin_spec(dp), sd_pin_spec(sd), prev(prev), next(next)
+        pwm_spec(pwm), dedector_pin_spec(dp), sd_pin_spec(sd), prev_ptr(&prev), next_ptr(&next)
     {
         gpio_pin_configure_dt(&sd_pin_spec, GPIO_INPUT);
         gpio_pin_interrupt_configure_dt(&sd_pin_spec, GPIO_INT_EDGE_FALLING);
@@ -132,9 +132,9 @@ public:
     {
         return voltage;
     }
-    inline Info_Flags_t get_info_flags()
+    inline uint16_t get_info_flags()
     {
-        return info;
+        return  *reinterpret_cast<uint16_t *>(&info);
     }
     inline void set_set_power(const uint16_t &v)
     {
@@ -166,7 +166,7 @@ public:
             rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
             rms_neg_current_sum += (v * v);
             rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
-            rms_pos_current_sum += (2048 * 2048);            
+            rms_pos_current_sum += (2048 * 2048);
         }
         else if(2048 < v)
         {
@@ -178,7 +178,7 @@ public:
         else
         {
             rms_pos_current_sum -= rms_pos_current_sum / rms_curr_sample_num;
-            rms_pos_current_sum += (2048 * 2048);   
+            rms_pos_current_sum += (2048 * 2048);
             rms_neg_current_sum -= rms_neg_current_sum / rms_curr_sample_num;
             rms_neg_current_sum += (2048 * 2048);
         }
@@ -240,10 +240,10 @@ public:
 private:
     struct fail_data_t fail_data;
     const struct pwm_dt_spec &pwm_spec;
-    const struct gpio_dt_spec &sd_pin_spec;
     const struct gpio_dt_spec &dedector_pin_spec;
-    const half_driver &prev;
-    const half_driver &next;
+    const struct gpio_dt_spec &sd_pin_spec;
+    const half_driver *prev_ptr;
+    const half_driver *next_ptr;
     const struct mcux_ftm_config *config
     {
         (struct mcux_ftm_config *)pwm_spec.dev->config
@@ -300,7 +300,7 @@ private:
     const uint16_t pulse_dedect_num{50}; // ~0,5sec
     const uint16_t cutoff_limit_num{10}; // ~10mSec
     const uint16_t start_cutoff_limit_num{250}; // ~2.5sec
-    uint16_t pulse_duty_val{set_duty_min};
+    uint16_t pulse_duty_val{static_cast<uint16_t>(set_duty_min)};
     uint64_t rms_neg_current_sum{0};
     uint32_t rms_neg_current_val{0};
     uint64_t rms_pos_current_sum{0};
@@ -317,12 +317,12 @@ private:
     uint32_t rms_frequency_sum{0};
     uint32_t rms_frequency_val{50};
     uint16_t zero_cross_count{0};
-    const uint16_t max_operation_voltage{450};
-    const uint16_t min_operation_voltage{185};
-    const uint16_t gap_operation_voltage{10};
-    const uint16_t max_operation_frequency{65};
-    const uint16_t min_operation_frequency{40};
-    const uint16_t gap_operation_frequency{3};
+    const uint32_t max_operation_voltage{450};
+    const uint32_t min_operation_voltage{185};
+    const uint32_t gap_operation_voltage{10};
+    const uint32_t max_operation_frequency{65};
+    const uint32_t min_operation_frequency{40};
+    const uint32_t gap_operation_frequency{3};
     uint16_t current_balance{0};
     uint32_t dedect_current_sum{0};
     uint32_t current_balance_sum{0};
@@ -332,12 +332,6 @@ private:
     uint16_t backup_next_not_dedect;
     uint16_t backup_next_next_not_dedect;
     uint16_t backup_next_next_next_not_dedect;
-    uint16_t stop_loss_prev_dedect;
-    uint16_t stop_loss_prev_prev_dedect;
-    uint16_t stop_loss_prev_prev_prev_dedect;
-    uint16_t stop_loss_next_dedect;
-    uint16_t stop_loss_next_next_dedect;
-    uint16_t stop_loss_next_next_next_dedect;
     const uint16_t dedect_current_no_pan_num{300};
     const uint16_t ntc_min_value_num{150};
     const uint16_t current_balance_num{8};
@@ -345,14 +339,12 @@ private:
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{200};
     const uint16_t resonant_period{2760/*2470*/};// 19.45KHz(like delta 2470)
-    const uint16_t stable_dedect_power{300};
-    const uint16_t stby_dedect_limit{190};
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
     const uint16_t max_pulse_duty{65};
-    uint16_t active_dedect_limit{(dedect_current_no_pan_num * 42) / 100};//%42
+    uint16_t active_dedect_limit{static_cast<uint16_t>((dedect_current_no_pan_num * 42) / 100)};//%42
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
     uint16_t smooth_dedect_val;

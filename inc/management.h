@@ -174,7 +174,7 @@ namespace namespace_management
 
         static void second_work(struct k_work *work)
         {
-            management *mng = (management *)namespace_management::self;
+            management *mng = reinterpret_cast<management *>(namespace_management::self);
             //----- relay control ------
             ++second_count;
             //---------------------------
@@ -191,7 +191,7 @@ namespace namespace_management
 
         static void zero_cross_work(struct k_work *work)
         {
-            management *mng = (management *)namespace_management::self;
+            management *mng = reinterpret_cast<management *>(namespace_management::self);
             mng->ch_a.zero_cross_tick();
             mng->ch_b.zero_cross_tick();
             mng->ch_c.zero_cross_tick();
@@ -295,19 +295,19 @@ namespace namespace_management
 
             const struct mcux_ftm_config *config_1
             {
-                (struct mcux_ftm_config *)pwm_ch1.dev->config
+                reinterpret_cast<struct mcux_ftm_config *>(const_cast<void *>(pwm_ch1.dev->config))
             };
             const struct mcux_ftm_config *config_2
             {
-                (struct mcux_ftm_config *)pwm_ch2.dev->config
+                reinterpret_cast<struct mcux_ftm_config *>(const_cast<void *>(pwm_ch2.dev->config))
             };
             const struct mcux_ftm_config *config_3
             {
-                (struct mcux_ftm_config *)pwm_ch3.dev->config
+                reinterpret_cast<struct mcux_ftm_config *>(const_cast<void *>(pwm_ch3.dev->config))
             };
             const struct mcux_ftm_config *config_4
             {
-                (struct mcux_ftm_config *)pwm_ch4.dev->config
+                reinterpret_cast<struct mcux_ftm_config *>(const_cast<void *>(pwm_ch4.dev->config))
             };
 
             arch_irq_lock();
@@ -362,11 +362,6 @@ namespace namespace_management
                 modbus_regs.plate_temp_c = mng->ch_c.get_ntc_plate_raw();
                 modbus_regs.plate_temp_d = mng->ch_d.get_ntc_plate_raw();
 
-                modbus_regs.info_flags_a.plate_hot_warn = (modbus_regs.plate_temp_a > 605) ? true : false;
-                modbus_regs.info_flags_b.plate_hot_warn = (modbus_regs.plate_temp_b > 605) ? true : false;
-                modbus_regs.info_flags_c.plate_hot_warn = (modbus_regs.plate_temp_c > 605) ? true : false;
-                modbus_regs.info_flags_d.plate_hot_warn = (modbus_regs.plate_temp_d > 605) ? true : false;
-
                 modbus_regs.fail_count_a = mng->ch_a.get_fail_count();
                 modbus_regs.fail_count_b = mng->ch_b.get_fail_count();
                 modbus_regs.fail_count_c = mng->ch_c.get_fail_count();
@@ -390,25 +385,18 @@ namespace namespace_management
                 modbus_regs.igbt_temp_a = mng->ch_a.get_ntc_diode_raw();
                 modbus_regs.igbt_temp_b = mng->ch_a.get_ntc_igbt_raw();
 
+                *reinterpret_cast<uint16_t *>(&modbus_regs.info_flags_a) = mng->ch_a.get_info_flags();
+                *reinterpret_cast<uint16_t *>(&modbus_regs.info_flags_b) = mng->ch_b.get_info_flags();
+                *reinterpret_cast<uint16_t *>(&modbus_regs.info_flags_c) = mng->ch_c.get_info_flags();
+                *reinterpret_cast<uint16_t *>(&modbus_regs.info_flags_d) = mng->ch_d.get_info_flags();
+
                 //-------- igbt temp ------
-#ifndef TEST_CODE
-                modbus_regs.info_flags_a.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_a.igbt_high_temp;
-                modbus_regs.info_flags_b.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_b.igbt_high_temp;
-                modbus_regs.info_flags_c.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_c.igbt_high_temp;
-                modbus_regs.info_flags_d.igbt_high_temp = (modbus_regs.igbt_temp_b > 3800) ? true : (modbus_regs.igbt_temp_b < 3200) ? false : modbus_regs.info_flags_d.igbt_high_temp;
-#endif
                 modbus_regs.set_power_a = (modbus_regs.info_flags_a.igbt_high_temp) ? 0 : modbus_regs.set_power_a;
                 modbus_regs.set_power_b = (modbus_regs.info_flags_b.igbt_high_temp) ? 0 : modbus_regs.set_power_b;
                 modbus_regs.set_power_c = (modbus_regs.info_flags_c.igbt_high_temp) ? 0 : modbus_regs.set_power_c;
                 modbus_regs.set_power_d = (modbus_regs.info_flags_d.igbt_high_temp) ? 0 : modbus_regs.set_power_d;
 
                 //------- plate temp --------
-#ifndef TEST_CODE
-                modbus_regs.info_flags_a.plate_high_temp = (modbus_regs.plate_temp_a > 4000) ? true : (modbus_regs.plate_temp_a < 3000) ? false : modbus_regs.info_flags_a.plate_high_temp;
-                modbus_regs.info_flags_b.plate_high_temp = (modbus_regs.plate_temp_b > 4000) ? true : (modbus_regs.plate_temp_b < 3000) ? false : modbus_regs.info_flags_b.plate_high_temp;
-                modbus_regs.info_flags_c.plate_high_temp = (modbus_regs.plate_temp_c > 4000) ? true : (modbus_regs.plate_temp_c < 3000) ? false : modbus_regs.info_flags_c.plate_high_temp;
-                modbus_regs.info_flags_d.plate_high_temp = (modbus_regs.plate_temp_d > 4000) ? true : (modbus_regs.plate_temp_d < 3000) ? false : modbus_regs.info_flags_d.plate_high_temp;
-#endif
                 modbus_regs.set_power_a = (modbus_regs.info_flags_a.plate_high_temp) ? 0 : modbus_regs.set_power_a;
                 modbus_regs.set_power_b = (modbus_regs.info_flags_b.plate_high_temp) ? 0 : modbus_regs.set_power_b;
                 modbus_regs.set_power_c = (modbus_regs.info_flags_c.plate_high_temp) ? 0 : modbus_regs.set_power_c;
@@ -417,27 +405,22 @@ namespace namespace_management
                 modbus_regs.input_volt = mng->ch_a.get_voltage();
                 modbus_regs.input_freq = mng->ch_a.get_freq();
 
-                *(Info_Flags_t *)&modbus_regs.info_flags_a = mng->ch_a.get_info_flags();
-                *(Info_Flags_t *)&modbus_regs.info_flags_b = mng->ch_b.get_info_flags();
-                *(Info_Flags_t *)&modbus_regs.info_flags_c = mng->ch_c.get_info_flags();
-                *(Info_Flags_t *)&modbus_regs.info_flags_d = mng->ch_d.get_info_flags();
-
-                uint8_t fan_speed = *(uint8_t *)&modbus_regs.info_flags_a & 0xF;
-                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_b & 0xF);
-                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_c & 0xF);
-                fan_speed = MAX(fan_speed, *(uint8_t *)&modbus_regs.info_flags_d & 0xF);
+                uint8_t fan_speed = *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_a) & 0xF;
+                fan_speed = MAX(fan_speed, *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_b) & 0xF);
+                fan_speed = MAX(fan_speed, *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_c) & 0xF);
+                fan_speed = MAX(fan_speed, *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_d) & 0xF);
                 mng->fan.fan_speed(fan_speed);
 #ifndef TEST_CODE
                 if(mng->fan.get_fan_error())
                 {
-                    *(uint8_t *)&modbus_regs.info_flags_a &= 0xF;
-                    *(uint8_t *)&modbus_regs.info_flags_a |= 0x1;
-                    *(uint8_t *)&modbus_regs.info_flags_b &= 0xF;
-                    *(uint8_t *)&modbus_regs.info_flags_b |= 0x3;
-                    *(uint8_t *)&modbus_regs.info_flags_c &= 0xF;
-                    *(uint8_t *)&modbus_regs.info_flags_c |= 0x7;
-                    *(uint8_t *)&modbus_regs.info_flags_d &= 0xF;
-                    *(uint8_t *)&modbus_regs.info_flags_d |= 0xF;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_a) &= 0xF;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_a) |= 0x1;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_b) &= 0xF;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_b) |= 0x3;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_c) &= 0xF;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_c) |= 0x7;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_d) &= 0xF;
+                    *reinterpret_cast<uint8_t *>(&modbus_regs.info_flags_d) |= 0xF;
                     modbus_regs.set_power_a = 0;
                     modbus_regs.set_power_b = 0;
                     modbus_regs.set_power_c = 0;
