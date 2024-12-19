@@ -31,7 +31,7 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
-    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power >= min_set_power)*/)
+    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power > 0)*/)
     {
         dedect_balance_reg += 3;
     }
@@ -580,6 +580,7 @@ void half_driver::zero_cross_tick()
             (rms_frequency_val > max_operation_frequency))
     {
         stop();
+        dedect_balance_reg = 0;
     }
     else if(gpio_pin_get_dt(&sd_pin_spec) || fail_data.fail_flag)
     {

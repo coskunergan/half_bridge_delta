@@ -214,7 +214,7 @@ namespace namespace_management
             uint16_t &dedect_lim_d = mng->ch_d.get_dedect_limit_reg();
             uint16_t temp;
             eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_ID, &temp, sizeof(temp));
-            if(temp > 60 && temp < 300)
+            if(temp > 60 && temp < 500)
             {
                 dedect_lim_a = temp;
                 dedect_lim_b = temp;
