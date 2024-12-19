@@ -298,7 +298,7 @@ void half_driver::zero_cross_tick()
             fan_diode = (fan_diode > 15) ? 15 : fan_diode;
         }
     }
-    *reinterpret_cast<uint8_t *>(&info) &= 0xFFF0;
+    *reinterpret_cast<uint8_t *>(&info) &= 0xF0;
     *reinterpret_cast<uint8_t *>(&info) |= MAX(fan_igbt, fan_diode);
 
     switch(state)
@@ -306,6 +306,7 @@ void half_driver::zero_cross_tick()
         default:
         case IDLE:
             duty = 0;
+            convert_plate_temp_to_power(rms_ntc_plate_val);
             if(dedect_calibration == false)
             {
                 rms_duty = pulse_duty_val;
