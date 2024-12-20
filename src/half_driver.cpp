@@ -188,7 +188,7 @@ bool half_driver::burn()
 
 bool half_driver::dedect_pulse()
 {
-    uint32_t temp = rms_current_val + (current_balance / 2);
+    uint32_t temp = rms_current_val + ((current_balance * 32) / 100);
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
     dedect_current_sum += temp * temp;
     dedect_current = (dedect_current == 0) ? 1 : dedect_current;
