@@ -362,10 +362,10 @@ namespace namespace_management
                 modbus_regs.plate_temp_c = mng->ch_c.get_ntc_plate_raw();
                 modbus_regs.plate_temp_d = mng->ch_d.get_ntc_plate_raw();
 
-                modbus_regs.fail_count_a = mng->ch_a.get_fail_count();
-                modbus_regs.fail_count_b = mng->ch_b.get_fail_count();
-                modbus_regs.fail_count_c = mng->ch_c.get_fail_count();
-                modbus_regs.fail_count_d = mng->ch_d.get_fail_count();
+                modbus_regs.fail_count_a = mng->ch_a.get_noisy_count();
+                modbus_regs.fail_count_b = mng->ch_b.get_noisy_count();
+                modbus_regs.fail_count_c = mng->ch_c.get_noisy_count();
+                modbus_regs.fail_count_d = mng->ch_d.get_noisy_count();
 
                 modbus_regs.get_power_a = mng->ch_a.get_power();
                 modbus_regs.get_power_b = mng->ch_b.get_power();

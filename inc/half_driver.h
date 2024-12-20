@@ -150,7 +150,7 @@ public:
     void start_dedect_calibraiton()
     {
         rms_duty = 123;
-        pulse_duty_val = set_duty_min;
+        pulse_duty_val = set_duty_min - 10;
         smooth_dedect_val = 0;
         dedect_balance_reg = 0;
         smooth_dedect_sum = 0;
@@ -186,6 +186,10 @@ public:
     inline uint16_t get_current_raw()
     {
         return rms_current_val;
+    }
+    inline uint16_t get_noisy_count()
+    {
+        return current_balance;
     }
     inline uint16_t get_fail_count()
     {
@@ -343,7 +347,7 @@ private:
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
     const uint16_t smooth_dedect_num{24};
-    const uint16_t max_pulse_duty{65};
+    const uint16_t max_pulse_duty{55};
     uint16_t active_dedect_limit{static_cast<uint16_t>((dedect_current_no_pan_num * 42) / 100)};//%42
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
