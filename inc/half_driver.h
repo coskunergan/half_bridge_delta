@@ -27,13 +27,6 @@ typedef enum
     BURN
 } State_t;
 
-typedef enum
-{
-    STABLE = 0,
-    RISING,
-    FALING
-} Signal_State_t;
-
 struct mcux_ftm_config
 {
     FTM_Type *base;
@@ -253,8 +246,7 @@ private:
         (struct mcux_ftm_config *)pwm_spec.dev->config
     };
     uint16_t convert_igbt_temp_to_power(uint32_t &);
-    uint16_t convert_plate_temp_to_power(uint32_t &);
-    Signal_State_t get_duty_state();
+    uint16_t convert_plate_temp_to_power(uint32_t &);    
     void stop();
     bool burn();
     bool dedect_pulse();
@@ -353,6 +345,7 @@ private:
     uint16_t smooth_dedect_count{0};
     uint16_t smooth_dedect_val;
     uint16_t smooth_dedect_avg;
+    uint16_t power_limit;    
     uint16_t power_low_limit_count;
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
