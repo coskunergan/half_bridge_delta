@@ -65,11 +65,11 @@ namespace device_modbus_drv
         uint16_t duty_c;
         uint16_t duty_d;
         uint16_t duty_e;
-        uint16_t resonant_a;
-        uint16_t resonant_b;
-        uint16_t resonant_c;
-        uint16_t resonant_d;
-        uint16_t resonant_e;
+        uint16_t current_a;
+        uint16_t current_b;
+        uint16_t current_c;
+        uint16_t current_d;
+        uint16_t current_e;
         uint16_t set_power_a;
         uint16_t set_power_b;
         uint16_t set_power_c;

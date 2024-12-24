@@ -62,75 +62,23 @@ bool half_driver::burn()
     }
 
     //--------------------------
-    // referance_ratio = 9999;
-    // referance_duty = 0;
-    // uint32_t referance_power_limit = 0;
-    // if(next_ptr)
-    // {
-    //     if((next_ptr->state == BURN) && (next_ptr->active_power == active_power))
-    //     {
-    //         if((next_ptr->rms_duty != next_ptr->set_duty_max) && (next_ptr->available_power > (next_ptr->rms_power / 10) * 9)) // %10
-    //         {
-    //             uint32_t temp = ((uint32_t)next_ptr->rms_power * 100) / next_ptr->rms_duty;
-    //             if(referance_ratio > temp)
-    //             {
-    //                 referance_ratio = temp;
-    //                 referance_duty = next_ptr->rms_duty;
-    //                 referance_power_limit = prev_ptr->power_limit;
-    //             }
-    //         }
-    //     }
-    // }
-    // if(prev_ptr)
-    // {
-    //     if((prev_ptr->state == BURN) && (prev_ptr->active_power == active_power))
-    //     {
-    //         if((prev_ptr->rms_duty != prev_ptr->set_duty_max) && (prev_ptr->available_power > (prev_ptr->rms_power / 10) * 9)) // %10
-    //         {
-    //             uint32_t temp = ((uint32_t)prev_ptr->rms_power * 100) / prev_ptr->rms_duty;
-    //             if(referance_ratio > temp)
-    //             {
-    //                 referance_ratio = temp;
-    //                 referance_duty = prev_ptr->rms_duty;
-    //                 referance_power_limit = prev_ptr->power_limit;
-    //             }
-    //         }
-    //     }
-    // }
-
-    // if(referance_ratio > (((uint32_t)rms_power * 100) / rms_duty))
-    {
-        dedect_cutoff_limit = (((available_power - 200) * 15) / 100) + 168; // normal duty nin % 30 altı
-    }
-    // else
-    // {
-    //     dedect_cutoff_limit = (referance_duty * 7) / 10; //   %30 eksiltilir
-    //     if(power_limit < referance_power_limit)
-    //     {
-    //         power_limit = referance_power_limit;
-    //     }
-    // }
-
-    dedect_cutoff_limit = MAX(dedect_cutoff_limit, dedect_cutoff_limit_num);
-
-    //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
 
-    if(temp_duty > dedect_cutoff_limit)
+    if(temp_duty < ((rms_current_val * 12) / 10))
     {
-        uint32_t temp = (temp_duty - dedect_cutoff_limit);
-        if(temp < 30)
+        if(power_limit > min_set_power)
         {
-            if(power_limit > min_set_power)
-            {
-                --power_limit;
-            }
+            --power_limit;
         }
-        else if(power_limit < active_power)
-        {
-            ++power_limit;
-        }
+    }
+    else if(power_limit < active_power)
+    {
+        ++power_limit;
+    }
+    else if(power_limit > active_power)
+    {
+        --power_limit;
     }
 
     if(dedect_balance_count)// per:~10sec
@@ -141,7 +89,7 @@ bool half_driver::burn()
         }
     }
 
-    if((temp_duty < dedect_cutoff_limit) || (rms_power < (available_power / 10) * 7)) // %30
+    if((temp_duty < dedect_cutoff_limit_num) || (rms_power < (available_power / 10) * 7)) // %30
     {
         if(cutoff_limit_count)
         {

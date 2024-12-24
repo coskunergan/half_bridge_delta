@@ -328,7 +328,7 @@ private:
     uint16_t backup_next_not_dedect;
     uint16_t backup_next_next_not_dedect;
     uint16_t backup_next_next_next_not_dedect;
-    const uint16_t dedect_current_no_pan_num{300};
+    const uint16_t dedect_current_no_pan_num{260};
     const uint16_t ntc_min_value_num{150};
     const uint16_t current_balance_num{8};
     const uint16_t dedect_current_num{4};

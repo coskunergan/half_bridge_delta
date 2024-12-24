@@ -372,10 +372,10 @@ namespace namespace_management
                 modbus_regs.get_power_c = mng->ch_c.get_power();
                 modbus_regs.get_power_d = mng->ch_d.get_power();
 
-                modbus_regs.resonant_a = mng->ch_a.get_period();
-                modbus_regs.resonant_b = mng->ch_b.get_period();
-                modbus_regs.resonant_c = mng->ch_c.get_period();
-                modbus_regs.resonant_d = mng->ch_d.get_period();
+                modbus_regs.current_a = mng->ch_a.get_current_raw();
+                modbus_regs.current_b = mng->ch_b.get_current_raw();
+                modbus_regs.current_c = mng->ch_c.get_current_raw();
+                modbus_regs.current_d = mng->ch_d.get_current_raw();
 
                 modbus_regs.duty_a = mng->ch_a.get_duty();
                 modbus_regs.duty_b = mng->ch_b.get_duty();
@@ -470,11 +470,6 @@ namespace namespace_management
                 mng->ch_b.set_set_power(modbus_regs.set_power_b);
                 mng->ch_c.set_set_power(modbus_regs.set_power_c);
                 mng->ch_d.set_set_power(modbus_regs.set_power_d);
-
-                // mng->ch_a.set_period(modbus_regs.resonant_a);// TEST
-                // mng->ch_b.set_period(modbus_regs.resonant_b);// TEST
-                // mng->ch_c.set_period(modbus_regs.resonant_c);// TEST
-                // mng->ch_d.set_period(modbus_regs.resonant_d);// TEST
 
                 modbus_regs.igbt_temp_c = mng->ch_a.get_limits_val();
                 modbus_regs.igbt_temp_d = mng->ch_b.get_limits_val();
