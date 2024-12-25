@@ -17,7 +17,7 @@
 #include "math.h"
 
 #define CONVERT_VOLTAGE(u)    ((u * 100) / 428)
-#define POWER_COEFF   50
+#define POWER_COEFF   100
 
 typedef enum
 {
@@ -178,7 +178,7 @@ public:
     }
     inline uint16_t get_current_raw()
     {
-        return rms_current_val;
+        return smooth_current_val;
     }
     inline uint16_t get_noisy_count()
     {
@@ -271,6 +271,8 @@ private:
     uint16_t rms_power;
     uint32_t rms_power_sum;
     const uint32_t rms_power_num{32};
+    uint32_t smooth_current_sum;
+    const uint32_t smooth_current_num{64};
     uint16_t set_power;
     uint16_t active_power;
     uint16_t duty_ramp;
@@ -302,6 +304,7 @@ private:
     uint64_t rms_pos_current_sum{0};
     uint32_t rms_pos_current_val{0};
     uint32_t rms_current_val{0};
+    uint32_t smooth_current_val{0};
     uint32_t rms_input_volt_sum;
     uint32_t rms_input_volt_val{0};
     uint32_t rms_ntc_diode_sum{2400 * 2400 * rms_sample_num};

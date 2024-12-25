@@ -64,8 +64,8 @@ bool half_driver::burn()
     //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
-
-    if(temp_duty < ((rms_current_val * 12) / 10))
+ 
+    if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 15) / 10)))
     {
         if(power_limit > min_set_power)
         {
@@ -180,13 +180,15 @@ void half_driver::zero_cross_tick()
 
     rms_current_val = (rms_pos_current_val > rms_neg_current_val) ? (rms_pos_current_val - rms_neg_current_val) : 0;
 
-    uint32_t temp = (rms_current_val * rms_current_val) / 2 + (rms_current_val * 8);// convert power
-    temp /= POWER_COEFF;// convert power
+    smooth_current_sum -= smooth_current_sum / smooth_current_num;
+    smooth_current_sum += rms_current_val * rms_current_val;
+    smooth_current_val = (smooth_current_val == 0) ? 1 : smooth_current_val;
+    smooth_current_val = (smooth_current_val + ((smooth_current_sum / smooth_current_num) / smooth_current_val)) / 2;
 
-    instant_power = temp;
+    instant_power = (rms_current_val * (rms_current_val + 16)) / POWER_COEFF;// convert power
 
     rms_power_sum -= rms_power_sum / rms_power_num;
-    rms_power_sum += temp * temp;
+    rms_power_sum += instant_power * instant_power;
     rms_power = (rms_power == 0) ? 1 : rms_power;
     rms_power = (rms_power + ((rms_power_sum / rms_power_num) / rms_power)) / 2;
 
