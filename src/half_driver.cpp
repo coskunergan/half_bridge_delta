@@ -18,7 +18,7 @@ void half_driver::stop()
     rms_duty = set_duty_min;
     rms_duty_sum = set_duty_min * set_duty_min * rms_duty_num;
     duty_ramp = set_duty_min;
-    power_limit = min_set_power;
+    power_limit = max_set_power;
     pi_pwm.clear();
     active_power = 0;
     available_power = 0;
@@ -32,10 +32,6 @@ void half_driver::stop()
     dedect_pan = false;
     state = IDLE;
     dedect_current_min = 9999;
-    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power > 0)*/)
-    {
-        dedect_balance_reg += 3;
-    }
     dedect_balance_count = dedect_balance_num;
 }
 
@@ -64,7 +60,7 @@ bool half_driver::burn()
     //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
- 
+
     if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 15) / 10)))
     {
         if(power_limit > min_set_power)
@@ -499,6 +495,10 @@ void half_driver::zero_cross_tick()
                 if(!burn())
                 {
                     stop();
+                    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power > 0)*/)
+                    {
+                        dedect_balance_reg += 3;
+                    }
                 }
             }
             else
