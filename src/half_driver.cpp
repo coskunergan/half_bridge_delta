@@ -33,6 +33,7 @@ void half_driver::stop()
     state = IDLE;
     dedect_current_min = 9999;
     dedect_balance_count = dedect_balance_num;
+    pre_burn_delay_count = pre_burn_delay_num;
 }
 
 /*************************************/
@@ -61,7 +62,7 @@ bool half_driver::burn()
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
 
-    if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 15) / 10)))
+    if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 16) / 10)))
     {
         if(power_limit > min_set_power)
         {
@@ -85,7 +86,7 @@ bool half_driver::burn()
         }
     }
 
-    if((temp_duty < dedect_cutoff_limit_num) || (rms_power < (available_power / 10) * 7)) // %30
+    if((temp_duty < dedect_cutoff_limit_num) /*|| (rms_power < (available_power / 10) * 7)*/) // %30
     {
         if(cutoff_limit_count)
         {
@@ -336,7 +337,7 @@ void half_driver::zero_cross_tick()
                     {
                         temp = 0;
                     }
-                    if(total_power > 0)
+                    if(total_power > (min_set_power / 2))
                     {
                         temp = 0;
                     }
@@ -444,6 +445,7 @@ void half_driver::zero_cross_tick()
                     if(set_power >= min_set_power)
                     {
                         dedect_balance_count = dedect_balance_num;
+                        pre_burn_delay_count = pre_burn_delay_num;
                         state = BURN;
                     }
                     calibrasion_count = calibrasion_num;
@@ -491,14 +493,21 @@ void half_driver::zero_cross_tick()
             }
             if(set_power >= min_set_power)
             {
-                active_power = set_power;
-                if(!burn())
+                if(pre_burn_delay_count == 0)
                 {
-                    stop();
-                    if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power > 0)*/)
+                    active_power = set_power;
+                    if(!burn())
                     {
-                        dedect_balance_reg += 3;
+                        stop();
+                        if((dedect_balance_reg < (active_dedect_limit / 2)) /*&& (set_power > 0)*/)
+                        {
+                            dedect_balance_reg += 3;
+                        }
                     }
+                }
+                else
+                {
+                    --pre_burn_delay_count;
                 }
             }
             else
