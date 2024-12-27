@@ -89,7 +89,7 @@ public:
         fail_data.fail_count = 0xFFFF;
         fail_data.fail_flag = true;
         gpio_pin_configure_dt(&dedector_pin_spec, GPIO_OUTPUT_ACTIVE);
-        pwm_set_pulse_dt(&pwm_spec, set_duty_min);
+        pwm_set_pulse_dt(&pwm_spec, 0);
         period = resonant_period;
         stop();
     }
@@ -290,7 +290,7 @@ private:
     uint16_t &period{(uint16_t &)config->base->MOD};
     const int set_duty_min{50};
     const int set_duty_max{430};
-    pi_controller pi_pwm{16, 384, set_duty_min, set_duty_max};
+    pi_controller pi_pwm{16, 384, 100, set_duty_max};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{256};

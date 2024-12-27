@@ -22,7 +22,6 @@ void half_driver::stop()
     pi_pwm.clear();
     active_power = 0;
     available_power = 0;
-    dedect_cutoff_limit = 0;
     available_power_sum = 0;
     cutoff_limit_count = start_cutoff_limit_num;
     dedect_current_sum = dedect_current_no_pan_num * dedect_current_no_pan_num * dedect_current_num;
@@ -508,6 +507,7 @@ void half_driver::zero_cross_tick()
                 else
                 {
                     --pre_burn_delay_count;
+                    duty = 100;
                 }
             }
             else
