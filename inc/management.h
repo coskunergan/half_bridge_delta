@@ -37,7 +37,10 @@
 #define EEPROM_CH_B_DUTY_ID     20
 #define EEPROM_CH_C_DUTY_ID     30
 #define EEPROM_CH_D_DUTY_ID     40
-#define EEPROM_DEDECT_LIMIT_ID  50
+#define EEPROM_DEDECT_LIMIT_A_ID  50
+#define EEPROM_DEDECT_LIMIT_B_ID  60
+#define EEPROM_DEDECT_LIMIT_C_ID  70
+#define EEPROM_DEDECT_LIMIT_D_ID  80
 
 namespace namespace_management
 {
@@ -204,26 +207,22 @@ namespace namespace_management
             mutex mb_mutex;
             unique_lock lk(mb_mutex);
             bool calibration_done[4] = {true, true, true, true};
-            uint16_t &pulse_duty_a = mng->ch_a.get_pulse_duty_reg();
-            uint16_t &pulse_duty_b = mng->ch_b.get_pulse_duty_reg();
-            uint16_t &pulse_duty_c = mng->ch_c.get_pulse_duty_reg();
-            uint16_t &pulse_duty_d = mng->ch_d.get_pulse_duty_reg();
+            // uint16_t &pulse_duty_a = mng->ch_a.get_pulse_duty_reg();
+            // uint16_t &pulse_duty_b = mng->ch_b.get_pulse_duty_reg();
+            // uint16_t &pulse_duty_c = mng->ch_c.get_pulse_duty_reg();
+            // uint16_t &pulse_duty_d = mng->ch_d.get_pulse_duty_reg();
             uint16_t &dedect_lim_a = mng->ch_a.get_dedect_limit_reg();
             uint16_t &dedect_lim_b = mng->ch_b.get_dedect_limit_reg();
             uint16_t &dedect_lim_c = mng->ch_c.get_dedect_limit_reg();
             uint16_t &dedect_lim_d = mng->ch_d.get_dedect_limit_reg();
             uint16_t temp;
-            eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_ID, &temp, sizeof(temp));
+            eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_A_ID, &temp, sizeof(temp));
             if(temp > 60 && temp < 500)
             {
                 dedect_lim_a = temp;
-                dedect_lim_b = temp;
-                dedect_lim_c = temp;
-                dedect_lim_d = temp;
-                eeprom_read(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
-                eeprom_read(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
-                eeprom_read(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
-                eeprom_read(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
+                eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_B_ID, &dedect_lim_b, sizeof(dedect_lim_b));
+                eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_C_ID, &dedect_lim_c, sizeof(dedect_lim_c));
+                eeprom_read(eeprom, EEPROM_DEDECT_LIMIT_D_ID, &dedect_lim_d, sizeof(dedect_lim_d));
             }
 
             gpio_pin_configure_dt(&phase, GPIO_INPUT);
@@ -447,23 +446,22 @@ namespace namespace_management
                 if(calibration_done[0] == false && mng->ch_a.get_duty() < 123)
                 {
                     calibration_done[0] = true;
-                    eeprom_write(eeprom, EEPROM_CH_A_DUTY_ID, &pulse_duty_a, sizeof(pulse_duty_a));
+                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_A_ID, &dedect_lim_a, sizeof(dedect_lim_a));
                 }
                 if(calibration_done[1] == false && mng->ch_b.get_duty() < 123)
                 {
                     calibration_done[1] = true;
-                    eeprom_write(eeprom, EEPROM_CH_B_DUTY_ID, &pulse_duty_b, sizeof(pulse_duty_b));
+                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_B_ID, &dedect_lim_b, sizeof(dedect_lim_b));
                 }
                 if(calibration_done[2] == false && mng->ch_c.get_duty() < 123)
                 {
                     calibration_done[2] = true;
-                    eeprom_write(eeprom, EEPROM_CH_C_DUTY_ID, &pulse_duty_c, sizeof(pulse_duty_c));
+                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_C_ID, &dedect_lim_c, sizeof(dedect_lim_c));
                 }
                 if(calibration_done[3] == false && mng->ch_d.get_duty() < 123)
                 {
                     calibration_done[3] = true;
-                    eeprom_write(eeprom, EEPROM_CH_D_DUTY_ID, &pulse_duty_d, sizeof(pulse_duty_d));
-                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_ID, &dedect_lim_d, sizeof(dedect_lim_d));
+                    eeprom_write(eeprom, EEPROM_DEDECT_LIMIT_D_ID, &dedect_lim_d, sizeof(dedect_lim_d));
                 }
 
                 mng->ch_a.set_set_power(modbus_regs.set_power_a);

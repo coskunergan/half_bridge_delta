@@ -143,7 +143,7 @@ public:
     void start_dedect_calibraiton()
     {
         rms_duty = 123;
-        pulse_duty_val = set_duty_min - 10;
+        pulse_duty_val = set_duty_min;
         smooth_dedect_val = 0;
         dedect_balance_reg = 0;
         smooth_dedect_sum = 0;
@@ -246,7 +246,7 @@ private:
         (struct mcux_ftm_config *)pwm_spec.dev->config
     };
     uint16_t convert_igbt_temp_to_power(uint32_t &);
-    uint16_t convert_plate_temp_to_power(uint32_t &);    
+    uint16_t convert_plate_temp_to_power(uint32_t &);
     void stop();
     bool burn();
     bool dedect_pulse();
@@ -343,14 +343,15 @@ private:
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
     const uint16_t dedect_cutoff_limit_num{150};
-    const uint16_t smooth_dedect_num{24};
+    const uint16_t smooth_dedect_num{32};
     const uint16_t max_pulse_duty{55};
-    uint16_t active_dedect_limit{static_cast<uint16_t>((dedect_current_no_pan_num * 42) / 100)};//%42
+    const uint16_t dedect_limit_percent{42};// burada %49 civarı denenecek
+    uint16_t active_dedect_limit{static_cast<uint16_t>((dedect_current_no_pan_num * dedect_limit_percent) / 100)};//%x
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
     uint16_t smooth_dedect_val;
     uint16_t smooth_dedect_avg;
-    uint16_t power_limit;    
+    uint16_t power_limit;
     uint16_t power_low_limit_count;
     uint16_t empty_dedect_count{empty_dedect_num};
     uint16_t stable_wait_count{stable_wait_num};
