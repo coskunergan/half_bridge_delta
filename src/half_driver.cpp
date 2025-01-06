@@ -19,6 +19,7 @@ void half_driver::stop()
     rms_duty_sum = set_duty_min * set_duty_min * rms_duty_num;
     duty_ramp = set_duty_min;
     power_limit = min_set_power;
+    power_up_try_count = 0;
     pi_pwm.clear();
     active_power = 0;
     available_power = 0;
@@ -81,6 +82,37 @@ bool half_driver::burn()
     {
         if(--dedect_balance_count == 0)
         {
+            if(prev_ptr)
+            {
+                if((prev_ptr->active_power > min_set_power) && (prev_ptr->power_limit == min_set_power))
+                {
+                    if(set_power == prev_ptr->set_power)
+                    {
+                        power_limit = min_set_power;
+                        power_up_try_count++;
+                    }
+                }
+            }
+            if(next_ptr)
+            {
+                if((next_ptr->active_power > min_set_power) && (next_ptr->power_limit == min_set_power))
+                {
+                    if(set_power == next_ptr->set_power)
+                    {
+                        power_limit = min_set_power;
+                        power_up_try_count++;
+                    }
+                }
+            }
+            if(power_up_try_count >= power_up_try_num)
+            {
+                dedect_balance_count = dedect_balance_num * 18; // ~180sn
+                power_up_try_count = 0;
+            }
+            else
+            {
+                dedect_balance_count = dedect_balance_num;
+            }
             dedect_balance_reg = 0;
         }
     }

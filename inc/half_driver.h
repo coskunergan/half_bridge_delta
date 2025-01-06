@@ -288,7 +288,7 @@ private:
     uint16_t dedect_current;
     uint16_t &duty{(uint16_t &)config->base->CONTROLS[pwm_spec.channel].CnV};
     uint16_t &period{(uint16_t &)config->base->MOD};
-    const int set_duty_min{50};
+    const int set_duty_min{45};
     const int set_duty_max{430};
     pi_controller pi_pwm{16, 384, 100, set_duty_max};
     const uint32_t rms_sample_num{8};
@@ -342,15 +342,17 @@ private:
     const uint16_t resonant_period{2760/*2470*/};// 19.45KHz(like delta 2470)
     const uint16_t empty_dedect_num{12}; // ~6sn
     const uint16_t stable_wait_num{200}; // ~2sn
-    const uint16_t dedect_cutoff_limit_num{150};
+    const uint16_t dedect_cutoff_limit_num{160};
     const uint16_t smooth_dedect_num{32};
     const uint16_t max_pulse_duty{55};
-    const uint16_t dedect_limit_percent{42};// burada %49 civarı denenecek
+    const uint16_t dedect_limit_percent{51};// burada %49 civarı denenecek
     uint16_t active_dedect_limit{static_cast<uint16_t>((dedect_current_no_pan_num * dedect_limit_percent) / 100)};//%x
     uint32_t smooth_dedect_sum{0};
     uint16_t smooth_dedect_count{0};
     uint16_t smooth_dedect_val;
     uint16_t smooth_dedect_avg;
+    uint16_t power_up_try_count;
+    const uint16_t power_up_try_num{3};
     uint16_t power_limit;
     uint16_t power_low_limit_count;
     uint16_t empty_dedect_count{empty_dedect_num};
