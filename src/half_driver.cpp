@@ -18,7 +18,7 @@ void half_driver::stop()
     rms_duty = set_duty_min;
     rms_duty_sum = set_duty_min * set_duty_min * rms_duty_num;
     duty_ramp = set_duty_min;
-    power_limit = min_set_power;
+    power_limit = max_set_power;
     power_up_try_count = 0;
     pi_pwm.clear();
     pi_efficiency.clear();
@@ -60,97 +60,34 @@ bool half_driver::burn()
     }
 
     //--------------------------
-    uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
+    duty_temp = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
-    // FAIL DURUMLARI
-    // current     duty
-    // 260         420
-    // 161         200
-
-    // KABUL DURUMLARI
-    // current     duty
-    // 302         420
-    // 159         200
-
-    //---------- PI Current Duty Ratio -----------
-    //kötü örnek 1 duty 420 curr 250 // ok
-    //kötü örnek 2 duty 250 curr 230 // ok
-    //
-    //iyi örnek 1 duty 250 curr 180
-    //iyi örnek 2 duty 420 curr 300
 
     uint16_t power_ratio;
-    const uint16_t delta_thr_low = ((smooth_current_val * 12) / 10);  // %20
+    const uint16_t delta_thr_low = ((smooth_current_val * 11) / 10);  // %10
     const uint16_t delta_thr_high = ((smooth_current_val * 16) / 10); // %60
     const uint16_t delta_thr_mid = (delta_thr_high - delta_thr_low) / 2 + delta_thr_low;
-    if(temp_duty > delta_thr_mid)
+    if(duty_temp > delta_thr_mid)
     {
-        power_ratio = (uint16_t)pi_efficiency.update(delta_thr_high, temp_duty);
+        power_ratio = (uint16_t)pi_efficiency.update(delta_thr_high, duty_temp);
     }
     else
     {
-        power_ratio = (uint16_t)pi_efficiency.update(temp_duty, delta_thr_low);
+        power_ratio = (uint16_t)pi_efficiency.update(duty_temp, delta_thr_low);
     }
-    
-    power_limit = (((active_power - min_set_power) * power_ratio) / 100) + min_set_power;
-    //--------------------------------------------
 
-    // if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 16) / 10)))
-    // {
-    //     if(power_limit > min_set_power)
-    //     {
-    //         --power_limit;
-    //     }
-    // }
-    // else if(power_limit < active_power)
-    // {
-    //     ++power_limit;
-    // }
-    // else if(power_limit > active_power)
-    // {
-    //     --power_limit;
-    // }
+
+    //--------------------------------------------
 
     if(dedect_balance_count)// per:~10sec
     {
         if(--dedect_balance_count == 0)
         {
-            // if(prev_ptr)
-            // {
-            //     if((prev_ptr->active_power > min_set_power) && (prev_ptr->power_limit == min_set_power))
-            //     {
-            //         if(set_power == prev_ptr->set_power)
-            //         {
-            //             power_limit = min_set_power;
-            //             power_up_try_count++;
-            //         }
-            //     }
-            // }
-            // if(next_ptr)
-            // {
-            //     if((next_ptr->active_power > min_set_power) && (next_ptr->power_limit == min_set_power))
-            //     {
-            //         if(set_power == next_ptr->set_power)
-            //         {
-            //             power_limit = min_set_power;
-            //             power_up_try_count++;
-            //         }
-            //     }
-            // }
-            // if(power_up_try_count >= power_up_try_num)
-            // {
-            //     dedect_balance_count = dedect_balance_num * 18; // ~180sn
-            //     power_up_try_count = 0;
-            // }
-            // else
-            // {
-            //     dedect_balance_count = dedect_balance_num;
-            // }
             dedect_balance_reg = 0;
         }
     }
 
-    if((temp_duty < dedect_cutoff_limit_num) /*|| (rms_power < (available_power / 10) * 7)*/) // %30
+    if(duty_temp < dedect_cutoff_limit_num)
     {
         if(cutoff_limit_count)
         {
@@ -170,9 +107,13 @@ bool half_driver::burn()
         {
             --cutoff_limit_count;
         }
+        else
+        {
+            power_limit = (((active_power - min_set_power) * power_ratio) / 100) + min_set_power;
+        }
     }
 
-    duty = (uint16_t)temp_duty;
+    duty = (uint16_t)duty_temp;
 
     return true;
 }
@@ -517,8 +458,11 @@ void half_driver::zero_cross_tick()
                 }
                 else
                 {
-                    --pre_burn_delay_count;
-                    duty = 75;
+                    if(--pre_burn_delay_count < 75)
+                    {
+                        active_power = 600;
+                        burn();
+                    }
                 }
             }
             else
