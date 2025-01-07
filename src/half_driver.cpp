@@ -21,6 +21,7 @@ void half_driver::stop()
     power_limit = min_set_power;
     power_up_try_count = 0;
     pi_pwm.clear();
+    pi_efficiency.clear();
     active_power = 0;
     available_power = 0;
     available_power_sum = 0;
@@ -61,58 +62,90 @@ bool half_driver::burn()
     //--------------------------
     uint16_t temp_duty = (uint16_t)pi_pwm.update(available_power, instant_power);
     //--------------------------
+    // FAIL DURUMLARI
+    // current     duty
+    // 260         420
+    // 161         200
 
-    if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 16) / 10)))
+    // KABUL DURUMLARI
+    // current     duty
+    // 302         420
+    // 159         200
+
+    //---------- PI Current Duty Ratio -----------
+    //kötü örnek 1 duty 420 curr 250 // ok
+    //kötü örnek 2 duty 250 curr 230 // ok
+    //
+    //iyi örnek 1 duty 250 curr 180
+    //iyi örnek 2 duty 420 curr 300
+
+    uint16_t power_ratio;
+    const uint16_t delta_thr_low = ((smooth_current_val * 12) / 10);  // %20
+    const uint16_t delta_thr_high = ((smooth_current_val * 16) / 10); // %60
+    const uint16_t delta_thr_mid = (delta_thr_high - delta_thr_low) / 2 + delta_thr_low;
+    if(temp_duty > delta_thr_mid)
     {
-        if(power_limit > min_set_power)
-        {
-            --power_limit;
-        }
+        power_ratio = (uint16_t)pi_efficiency.update(delta_thr_high, temp_duty);
     }
-    else if(power_limit < active_power)
+    else
     {
-        ++power_limit;
+        power_ratio = (uint16_t)pi_efficiency.update(temp_duty, delta_thr_low);
     }
-    else if(power_limit > active_power)
-    {
-        --power_limit;
-    }
+    
+    power_limit = (((active_power - min_set_power) * power_ratio) / 100) + min_set_power;
+    //--------------------------------------------
+
+    // if((temp_duty < ((smooth_current_val * 12) / 10)) || (temp_duty > ((smooth_current_val * 16) / 10)))
+    // {
+    //     if(power_limit > min_set_power)
+    //     {
+    //         --power_limit;
+    //     }
+    // }
+    // else if(power_limit < active_power)
+    // {
+    //     ++power_limit;
+    // }
+    // else if(power_limit > active_power)
+    // {
+    //     --power_limit;
+    // }
 
     if(dedect_balance_count)// per:~10sec
     {
         if(--dedect_balance_count == 0)
         {
-            if(prev_ptr)
-            {
-                if((prev_ptr->active_power > min_set_power) && (prev_ptr->power_limit == min_set_power))
-                {
-                    if(set_power == prev_ptr->set_power)
-                    {
-                        power_limit = min_set_power;
-                        power_up_try_count++;
-                    }
-                }
-            }
-            if(next_ptr)
-            {
-                if((next_ptr->active_power > min_set_power) && (next_ptr->power_limit == min_set_power))
-                {
-                    if(set_power == next_ptr->set_power)
-                    {
-                        power_limit = min_set_power;
-                        power_up_try_count++;
-                    }
-                }
-            }
-            if(power_up_try_count >= power_up_try_num)
-            {
-                dedect_balance_count = dedect_balance_num * 18; // ~180sn
-                power_up_try_count = 0;
-            }
-            else
-            {
-                dedect_balance_count = dedect_balance_num;
-            }
+            // if(prev_ptr)
+            // {
+            //     if((prev_ptr->active_power > min_set_power) && (prev_ptr->power_limit == min_set_power))
+            //     {
+            //         if(set_power == prev_ptr->set_power)
+            //         {
+            //             power_limit = min_set_power;
+            //             power_up_try_count++;
+            //         }
+            //     }
+            // }
+            // if(next_ptr)
+            // {
+            //     if((next_ptr->active_power > min_set_power) && (next_ptr->power_limit == min_set_power))
+            //     {
+            //         if(set_power == next_ptr->set_power)
+            //         {
+            //             power_limit = min_set_power;
+            //             power_up_try_count++;
+            //         }
+            //     }
+            // }
+            // if(power_up_try_count >= power_up_try_num)
+            // {
+            //     dedect_balance_count = dedect_balance_num * 18; // ~180sn
+            //     power_up_try_count = 0;
+            // }
+            // else
+            // {
+            //     dedect_balance_count = dedect_balance_num;
+            // }
             dedect_balance_reg = 0;
         }
     }
@@ -308,20 +341,34 @@ void half_driver::zero_cross_tick()
                 pulse_dedect_count = 0;
                 dedect_pulse();
             }
-            else if(pulse_dedect_count < pulse_dedect_num - 4)
+            else if(pulse_dedect_count >= (pulse_dedect_num - 4))
+            {
+                switch(pulse_dedect_count - (pulse_dedect_num - 4))
+                {
+                    case 0:
+                        duty = (pulse_duty_val); // % 100
+                        break;
+                    case 1:
+                        duty = ((pulse_duty_val * 3) / 2); // % 150
+                        break;
+                    case 2:
+                        duty = ((pulse_duty_val * 5) / 2);  // % 250
+                        break;
+                    default:
+                        duty = ((pulse_duty_val * 5) / 2);  // % 250
+                        break;
+                }
+                if(dedect_calibration == false)
+                {
+                    rms_duty = pulse_duty_val;
+                }
+            }
+            else if(pulse_dedect_count >= pulse_dedect_num - 8)
             {
                 current_balance_sum -= current_balance_sum / current_balance_num;
                 current_balance_sum += rms_current_val * rms_current_val;
                 current_balance = (current_balance == 0) ? 1 : current_balance;
                 current_balance = (current_balance + ((current_balance_sum / current_balance_num) / current_balance)) / 2;
-            }
-            else //if(pulse_dedect_count >= (pulse_dedect_num - 4))
-            {
-                duty = (set_duty_min + ((pulse_dedect_count - (pulse_dedect_num - 4)) * 5));
-                if(dedect_calibration == false)
-                {
-                    rms_duty = pulse_duty_val;
-                }
             }
             if(++stable_wait_count > stable_wait_num)
             {
@@ -390,82 +437,12 @@ void half_driver::zero_cross_tick()
                             if(++smooth_dedect_count > smooth_dedect_num)
                             {
                                 smooth_dedect_val = smooth_dedect_sum / smooth_dedect_num; // ~16sn
-                                //pulse_duty_val = max_pulse_duty;
-                                //calibrasion_count = 5; // delay 2 sec
-                                // smooth_dedect_count = 0;
                             }
                         }
                         else
                         {
-                            // if(prev_ptr)
-                            // {
-                            //     calibrasion_count = (prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //     if(prev_ptr->prev_ptr)
-                            //     {
-                            //         calibrasion_count = (prev_ptr->prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //         if(prev_ptr->prev_ptr->prev_ptr)
-                            //         {
-                            //             calibrasion_count = (prev_ptr->prev_ptr->prev_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //         }
-                            //     }
-                            // }
-                            // if(next_ptr)
-                            // {
-                            //     calibrasion_count = (next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //     if(next_ptr->next_ptr)
-                            //     {
-                            //         calibrasion_count = (next_ptr->next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //         if(next_ptr->next_ptr->next_ptr)
-                            //         {
-                            //             calibrasion_count = (next_ptr->next_ptr->next_ptr->smooth_dedect_val == 0) ? 1 : calibrasion_count;
-                            //         }
-                            //     }
-                            // }
-                            //if(calibrasion_count == 0)
-                            //{
-                            // smooth_dedect_sum = smooth_dedect_val;
-                            // if(prev_ptr)
-                            // {
-                            //     smooth_dedect_sum += prev_ptr->smooth_dedect_val;
-                            //     if(prev_ptr->prev_ptr)
-                            //     {
-                            //         smooth_dedect_sum += prev_ptr->prev_ptr->smooth_dedect_val;
-                            //         if(prev_ptr->prev_ptr->prev_ptr)
-                            //         {
-                            //             smooth_dedect_sum += prev_ptr->prev_ptr->prev_ptr->smooth_dedect_val;
-                            //         }
-                            //     }
-                            // }
-                            // if(next_ptr)
-                            // {
-                            //     smooth_dedect_sum += next_ptr->smooth_dedect_val;
-                            //     if(next_ptr->next_ptr)
-                            //     {
-                            //         smooth_dedect_sum += next_ptr->next_ptr->smooth_dedect_val;
-                            //         if(next_ptr->next_ptr->next_ptr)
-                            //         {
-                            //             smooth_dedect_sum += next_ptr->next_ptr->next_ptr->smooth_dedect_val;
-                            //         }
-                            //     }
-                            // }
-                            // smooth_dedect_avg = smooth_dedect_sum / 4;
-                            // // smooth_dedect_avg = (smooth_dedect_avg * 9) / 10;
-                            // if(pulse_duty_val <= 15)
-                            // {
-                            //     dedect_calibration = false;
-                            // }
-                            // else if(dedect_current > smooth_dedect_avg)
-                            // {
-                            //     --pulse_duty_val;
-                            //     smooth_dedect_count = 0;
-                            // }
-                            // else if(++smooth_dedect_count > 3)
-                            //{
                             dedect_calibration = false;
-                            //}
-                            //active_dedect_limit = ((smooth_dedect_avg * dedect_limit_percent) / 100);// %x
                             active_dedect_limit = ((smooth_dedect_val * dedect_limit_percent) / 100);// %x
-                            //}
                         }
                     }
                     else

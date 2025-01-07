@@ -272,7 +272,7 @@ private:
     uint32_t rms_power_sum;
     const uint32_t rms_power_num{32};
     uint32_t smooth_current_sum;
-    const uint32_t smooth_current_num{64};
+    const uint32_t smooth_current_num{32};
     uint16_t set_power;
     uint16_t active_power;
     uint16_t duty_ramp;
@@ -291,6 +291,7 @@ private:
     const int set_duty_min{45};
     const int set_duty_max{430};
     pi_controller pi_pwm{16, 384, 100, set_duty_max};
+    pi_controller pi_efficiency{16, 384, 0, 100};
     const uint32_t rms_sample_num{8};
     const uint32_t rms_freq_sample_num{8};
     const uint32_t rms_input_volt_sample_num{256};
@@ -335,7 +336,7 @@ private:
     uint16_t backup_next_next_next_not_dedect;
     const uint16_t dedect_current_no_pan_num{260};
     const uint16_t ntc_min_value_num{150};
-    const uint16_t current_balance_num{8};
+    const uint16_t current_balance_num{4};
     const uint16_t dedect_current_num{4};
     const uint16_t max_set_power{1200};
     const uint16_t min_set_power{300};
