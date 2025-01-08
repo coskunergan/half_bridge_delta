@@ -66,7 +66,12 @@ bool half_driver::burn()
     uint16_t power_ratio;
     uint16_t limit = 300;
     
-    limit -= (set_duty_max - duty_temp) * 3 / 10;
+    limit -= ((set_duty_max - duty_temp) * 3) / 10;
+
+    if(200 > duty_temp)
+    {
+        limit -= (200 - duty_temp) * 2;
+    }
 
     bool support_coil = false;
     if(next_ptr)
