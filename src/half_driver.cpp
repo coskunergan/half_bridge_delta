@@ -64,23 +64,9 @@ bool half_driver::burn()
     //--------------------------
 
     uint16_t power_ratio;
-    // const uint16_t delta_thr_low = ((smooth_current_val * 11) / 10);  // %10
-    // const uint16_t delta_thr_high = ((smooth_current_val * 28) / 20); // %36
-    // const uint16_t delta_thr_mid = (delta_thr_high - delta_thr_low) / 2 + delta_thr_low;
-    // if(duty_temp > delta_thr_mid)
-    // {
-    //     power_ratio = (uint16_t)pi_efficiency.update(duty_temp, delta_thr_high);
-    // }
-    // else
-    // {
-    //     power_ratio = (uint16_t)pi_efficiency.update(duty_temp, delta_thr_low);
-    // }
-
     uint16_t limit = 300;
-    if(smooth_current_val > ((duty_temp * 7) / 10))
-    {
-        limit -= smooth_current_val - ((duty_temp * 7) / 10);
-    }
+    
+    limit -= (set_duty_max - duty_temp) * 3 / 10;
 
     bool support_coil = false;
     if(next_ptr)
