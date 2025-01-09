@@ -76,7 +76,7 @@ bool half_driver::burn()
     bool support_coil = false;
     if(next_ptr)
     {
-        if(next_ptr->available_power >= min_set_power)
+        if((next_ptr->available_power >= min_set_power) && (next_ptr->cutoff_limit_count == cutoff_limit_num))
         {
             limit = (limit * 11) / 10;
             support_coil = true;
@@ -84,7 +84,7 @@ bool half_driver::burn()
     }
     if(prev_ptr)
     {
-        if(prev_ptr->available_power >= min_set_power)
+        if((prev_ptr->available_power >= min_set_power) && (prev_ptr->cutoff_limit_count == cutoff_limit_num))
         {
             limit = (limit * 11) / 10;
             support_coil = true;
@@ -92,7 +92,7 @@ bool half_driver::burn()
     }
     if(support_coil == false)
     {
-        limit = (limit * 8) / 10;
+        limit = (limit * 9) / 10;
     }
     power_ratio = (uint16_t)pi_efficiency.update(limit, smooth_current_val);
 
@@ -106,7 +106,23 @@ bool half_driver::burn()
         }
     }
 
-    if(duty_temp < dedect_cutoff_limit_num)
+    uint16_t cutoff_thr = dedect_cutoff_limit_num;
+    if(next_ptr)
+    {
+        if(next_ptr->available_power >= min_set_power && next_ptr->set_power == set_power)
+        {
+            if(prev_ptr)
+            {
+                if(prev_ptr->available_power >= min_set_power && prev_ptr->set_power == set_power)
+                {
+                    duty_temp = (next_ptr->duty + prev_ptr->duty) / 3;
+                    cutoff_thr = (dedect_cutoff_limit_num * 2) / 3;
+                }
+            }
+        }
+    }
+
+    if(duty_temp < cutoff_thr)
     {
         if(cutoff_limit_count)
         {
@@ -144,9 +160,16 @@ bool half_driver::dedect_pulse()
     uint32_t temp;
     if(next_ptr && prev_ptr)
     {
-        if(next_ptr->state == BURN && prev_ptr->state == BURN)
+        if(next_ptr->available_power >= min_set_power && next_ptr->set_power == set_power)
         {
-            temp = rms_current_val - ((current_balance * 30) / 100);
+            if(prev_ptr->available_power >= min_set_power && prev_ptr->set_power == set_power)
+            {
+                temp = rms_current_val - ((current_balance * 50) / 100);
+            }
+            else
+            {
+                temp = rms_current_val + ((current_balance * 20) / 100);
+            }
         }
         else
         {
@@ -157,6 +180,7 @@ bool half_driver::dedect_pulse()
     {
         temp = rms_current_val + ((current_balance * 20) / 100);
     }
+
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
     dedect_current_sum += temp * temp;
     dedect_current = (dedect_current == 0) ? 1 : dedect_current;
@@ -495,6 +519,20 @@ void half_driver::zero_cross_tick()
                     if(--pre_burn_delay_count < 75)
                     {
                         active_power = 600;
+                        if(next_ptr)
+                        {
+                            if(next_ptr->state == BURN)
+                            {
+                                active_power += 200;
+                            }
+                        }
+                        if(prev_ptr)
+                        {
+                            if(prev_ptr->state == BURN)
+                            {
+                                active_power += 200;
+                            }
+                        }
                         burn();
                     }
                 }
