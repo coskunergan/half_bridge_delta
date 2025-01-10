@@ -65,7 +65,7 @@ bool half_driver::burn()
 
     uint16_t power_ratio;
     uint16_t limit = 300;
-    
+
     limit -= ((set_duty_max - duty_temp) * 3) / 10;
 
     if(200 > duty_temp)
@@ -158,11 +158,12 @@ bool half_driver::burn()
 bool half_driver::dedect_pulse()
 {
     uint32_t temp;
+    //--------------------------------
     if(next_ptr && prev_ptr)
     {
-        if(next_ptr->available_power >= min_set_power && next_ptr->set_power == set_power)
+        if(next_ptr->available_power >= min_set_power)
         {
-            if(prev_ptr->available_power >= min_set_power && prev_ptr->set_power == set_power)
+            if(prev_ptr->available_power >= min_set_power)
             {
                 temp = rms_current_val - ((current_balance * 50) / 100);
             }
@@ -179,6 +180,34 @@ bool half_driver::dedect_pulse()
     else
     {
         temp = rms_current_val + ((current_balance * 20) / 100);
+    }
+    //---------------------------------
+    if(total_power > min_set_power / 2)
+    {
+        if(next_ptr)
+        {
+            if((*reinterpret_cast<const uint16_t *>(&next_ptr->info) & 0xF00) != 0xF00)
+            {
+                if(prev_ptr)
+                {
+                    if((*reinterpret_cast<const uint16_t *>(&prev_ptr->info) & 0xF00) != 0xF00)
+                    {
+                        temp = (temp * 11) / 10; // + %10
+                    }
+                }
+                else
+                {
+                    temp = (temp * 11) / 10; // + %10
+                }
+            }
+        }
+        else if(prev_ptr)
+        {
+            if((*reinterpret_cast<const uint16_t *>(&prev_ptr->info) & 0xF00) != 0xF00)
+            {
+                temp = (temp * 11) / 10; // + %10
+            }
+        }
     }
 
     dedect_current_sum -= dedect_current_sum / dedect_current_num;
