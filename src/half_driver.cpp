@@ -192,12 +192,12 @@ bool half_driver::dedect_pulse()
                 {
                     if((*reinterpret_cast<const uint16_t *>(&prev_ptr->info) & 0xF00) != 0xF00)
                     {
-                        temp = (temp * 11) / 10; // + %10
+                        temp = (temp * 13) / 10; // + %30
                     }
                 }
                 else
                 {
-                    temp = (temp * 11) / 10; // + %10
+                    temp = (temp * 13) / 10; // + %30
                 }
             }
         }
@@ -205,7 +205,7 @@ bool half_driver::dedect_pulse()
         {
             if((*reinterpret_cast<const uint16_t *>(&prev_ptr->info) & 0xF00) != 0xF00)
             {
-                temp = (temp * 11) / 10; // + %10
+                temp = (temp * 13) / 10; // + %30
             }
         }
     }
