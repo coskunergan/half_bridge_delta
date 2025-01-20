@@ -329,6 +329,7 @@ void half_driver::zero_cross_tick()
         default:
         case IDLE:
             duty = 0;
+            convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);                
             convert_plate_temp_to_power(rms_ntc_plate_val);
             if(dedect_calibration == false)
             {
