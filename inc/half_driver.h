@@ -362,4 +362,6 @@ private:
     uint16_t dedect_current_min{0};
     const uint16_t dedect_balance_num{1000}; // ~10sn
     uint16_t dedect_balance_count{0};
+    const uint16_t fan_startup_num{100}; // 1000ms 
+    uint16_t fan_startup_count{fan_startup_num};
 };

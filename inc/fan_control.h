@@ -37,10 +37,10 @@ namespace device_fan
                             {
                                 0
                             });
-    const milliseconds pwm_period_ms{16};
-    const uint32_t count_period{625}; // ~10sn
-    milliseconds pwm_high_ms{pwm_period_ms / 2};
-    milliseconds pwm_low_ms{pwm_period_ms / 2};
+    const microseconds pwm_period_us{8000};
+    const uint32_t count_period{1250}; // ~10sn
+    microseconds pwm_high_us{pwm_period_us / 2};
+    microseconds pwm_low_us{pwm_period_us / 2};
     void *self;
 
     class fan_control
@@ -70,13 +70,13 @@ namespace device_fan
                 }
                 else
                 {
-                    pwm_high_ms = (pwm_period_ms / 16) * set;
-                    pwm_low_ms = pwm_period_ms - pwm_high_ms;
+                    pwm_high_us = (pwm_period_us / 16) * set;
+                    pwm_low_us = pwm_period_us - pwm_high_us;
                 }
                 if(m_set == 0)
                 {
                     gpio_pin_set_dt(&fan_pin, true);
-                    tmr.start(pwm_high_ms);
+                    tmr.start(pwm_high_us);
                 }
                 m_set = set;
             }
@@ -104,12 +104,12 @@ namespace device_fan
             if(gpio_pin_get_dt(&fan_pin))
             {
                 gpio_pin_set_dt(&fan_pin, false);
-                slf->tmr.start(pwm_low_ms);
+                slf->tmr.start(pwm_low_us);
             }
             else
             {
                 gpio_pin_set_dt(&fan_pin, true);
-                slf->tmr.start(pwm_high_ms);
+                slf->tmr.start(pwm_high_us);
             }
             //------------
             if(phase)

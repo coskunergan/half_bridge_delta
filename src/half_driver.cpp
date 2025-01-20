@@ -307,9 +307,18 @@ void half_driver::zero_cross_tick()
             fan_diode = (rms_ntc_diode_val - 2400) / 53;
             fan_diode = (fan_diode > 15) ? 15 : fan_diode;
         }
+        if(fan_startup_count)
+        {
+            --fan_startup_count;
+            if(total_power < min_set_power)
+            {
+                fan_igbt = 6;
+            }
+        }
     }
     else
     {
+        fan_startup_count = fan_startup_num;
         if(rms_ntc_igbt_val > 2460)
         {
             fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
@@ -321,6 +330,10 @@ void half_driver::zero_cross_tick()
             fan_diode = (fan_diode > 15) ? 15 : fan_diode;
         }
     }
+    if(set_power >= min_set_power)
+    {
+        ++fan_diode;
+    }
     *reinterpret_cast<uint8_t *>(&info) &= 0xF0;
     *reinterpret_cast<uint8_t *>(&info) |= MAX(fan_igbt, fan_diode);
 
@@ -329,7 +342,7 @@ void half_driver::zero_cross_tick()
         default:
         case IDLE:
             duty = 0;
-            convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);                
+            convert_igbt_temp_to_power((rms_ntc_igbt_val > rms_ntc_diode_val) ? rms_ntc_igbt_val : rms_ntc_diode_val);
             convert_plate_temp_to_power(rms_ntc_plate_val);
             if(dedect_calibration == false)
             {
