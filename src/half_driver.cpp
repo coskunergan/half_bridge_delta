@@ -319,18 +319,18 @@ void half_driver::zero_cross_tick()
     else
     {
         fan_startup_count = fan_startup_num;
-        if(rms_ntc_igbt_val > 2460)
+        if(rms_ntc_igbt_val > 2490)
         {
             fan_igbt = (rms_ntc_igbt_val - 2400) / 53;
             fan_igbt = (fan_igbt > 15) ? 15 : fan_igbt;
         }
-        if(rms_ntc_diode_val > 2460)
+        if(rms_ntc_diode_val > 2490)
         {
             fan_diode = (rms_ntc_diode_val - 2400) / 53;
             fan_diode = (fan_diode > 15) ? 15 : fan_diode;
         }
     }
-    if(set_power >= min_set_power)
+    if((set_power >= min_set_power) && (fan_diode < 15))
     {
         ++fan_diode;
     }
